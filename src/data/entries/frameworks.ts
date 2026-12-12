@@ -6,5 +6,6 @@ export const frameworks = entriesFor("frameworks", [
   { name: "Laravel Go", ring: "adopt", url: "https://github.com/laravel/go" },
   { name: "Remotion", ring: "trial", url: "https://www.remotion.dev" },
   { name: "mygo", ring: "adopt", url: "https://github.com/egoist/mygo" },
-  { name: "Rich Input", ring: "assess", url: "https://rich-input.netlify.app/" },
+  { name: "Rich Input", ring: "trial", url: "https://rich-input.netlify.app/" },
+  { name: "Vite", ring: "adopt", url: "https://vite.dev" },
 ])
