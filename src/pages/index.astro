@@ -38,40 +38,48 @@ const quadrantSummary = radar.quadrants.map((quadrant) => ({
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{radar.title} · {radar.edition}</title>
     <meta name="description" content={radar.intro ?? `${radar.title} ${radar.edition}`} />
-    <meta name="theme-color" content="#f7f5f1" />
+    <meta name="theme-color" content="#fbfbfb" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0c0c0c" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href={`${import.meta.env.BASE_URL}favicon.svg`} type="image/svg+xml" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap"
+    />
     <style is:global>
+      /* The taste: t128n.dev. Values lifted from taste/t128n-dev, one mono size, a 1ch grid. */
       :root {
-        --paper: #f7f5f1;
-        --card: #fffefb;
-        --ink: #14130f;
-        --muted: #6d675c;
-        --faint: #928c80;
-        --line: rgb(20 19 15 / 0.13);
-        --line-strong: rgb(20 19 15 / 0.26);
-        --ring-adopt: #1c6b4b;
-        --ring-trial: #2a5f96;
-        --ring-assess: #8d6b10;
-        --ring-hold: #9a3b32;
-        --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto,
-          Helvetica, Arial, sans-serif;
-        --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+        --taste-ground: #fbfbfb;
+        --taste-panel: #ffffff;
+        --taste-element: #f5f5f5;
+        --taste-hover: #eeeeee;
+        --taste-ink: #1a1a1a;
+        --taste-ink-strong: #161616;
+        --taste-ink-muted: #6b6b6b;
+        --taste-ink-faint: #888888;
+        --taste-line: #d2d2d2;
+        --taste-line-strong: #888888;
+        --taste-accent: #3b5cf6;
+        --taste-cell-h: 24px;
+        --taste-mono: "JetBrains Mono", "Iosevka", "IBM Plex Mono", ui-monospace, "SF Mono", Menlo,
+          Consolas, monospace;
+        --taste-shadow: rgb(0 0 0 / 0.18);
         color-scheme: light;
       }
 
       @media (prefers-color-scheme: dark) {
         :root {
-          --paper: #121110;
-          --card: #191816;
-          --ink: #f2efe8;
-          --muted: #a29b8e;
-          --faint: #7d766a;
-          --line: rgb(242 239 232 / 0.13);
-          --line-strong: rgb(242 239 232 / 0.28);
-          --ring-adopt: #5fbe93;
-          --ring-trial: #7aabdf;
-          --ring-assess: #d3ad4a;
-          --ring-hold: #dd8477;
+          --taste-ground: #0c0c0c;
+          --taste-panel: #161616;
+          --taste-element: #1a1a1a;
+          --taste-hover: #242424;
+          --taste-ink: #eeeeee;
+          --taste-ink-strong: #fafafa;
+          --taste-ink-muted: #8f8f8f;
+          --taste-ink-faint: #6a6a6a;
+          --taste-line: #2e2e2e;
+          --taste-line-strong: #4b4b4b;
+          --taste-accent: #4f8bff;
+          --taste-shadow: rgb(0 0 0 / 0.6);
           color-scheme: dark;
         }
       }
@@ -89,202 +97,166 @@ const quadrantSummary = radar.quadrants.map((quadrant) => ({
 
       body {
         margin: 0;
-        background: var(--paper);
-        color: var(--ink);
-        font: 15px/1.5 var(--font-sans);
+        background: var(--taste-ground);
+        color: var(--taste-ink);
+        font: 400 15px/24px var(--taste-mono);
+        text-transform: lowercase;
         -webkit-font-smoothing: antialiased;
-        text-rendering: optimizeLegibility;
       }
 
-      :where([data-ring="adopt"]) {
-        --ring: var(--ring-adopt);
+      a {
+        color: var(--taste-accent);
+        text-decoration: none;
+        text-underline-offset: 0.2em;
       }
-      :where([data-ring="trial"]) {
-        --ring: var(--ring-trial);
+
+      a:hover {
+        text-decoration: underline;
       }
-      :where([data-ring="assess"]) {
-        --ring: var(--ring-assess);
-      }
-      :where([data-ring="hold"]) {
-        --ring: var(--ring-hold);
+
+      button,
+      input {
+        font: inherit;
+        letter-spacing: inherit;
+        color: inherit;
+        border-radius: 0;
       }
 
       .shell {
         height: 100dvh;
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 16px 24px;
         display: grid;
-        grid-template-rows: auto minmax(0, 1fr);
-        gap: clamp(8px, 1.6vh, 20px);
-        padding: clamp(12px, 2.2vh, 26px) clamp(14px, 2.6vw, 40px);
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        grid-template-columns: minmax(0, 1fr);
       }
 
-      .eyebrow {
-        margin: 0;
-        font: 500 11px/1.4 var(--font-mono);
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-        color: var(--muted);
+      .head {
+        border-bottom: 1px solid var(--taste-line);
+        padding-bottom: 5px;
+        margin-bottom: 12px;
       }
 
-      .top {
+      .row {
         display: flex;
-        align-items: flex-end;
-        justify-content: space-between;
-        gap: clamp(12px, 2vw, 40px);
-        flex-wrap: wrap;
-      }
-
-      .brand {
-        display: grid;
-        gap: 4px;
+        align-items: baseline;
+        gap: 1ch;
         min-width: 0;
       }
 
-      .brand h1 {
+      .spacer {
+        flex: 1;
+      }
+
+      h1 {
         margin: 0;
-        font-size: clamp(19px, 1.9vw, 26px);
-        font-weight: 620;
-        letter-spacing: -0.014em;
-        line-height: 1.15;
-      }
-
-      .brand__meta {
-        display: flex;
-        align-items: baseline;
-        gap: 10px;
-        flex-wrap: wrap;
-      }
-
-      .brand__edition {
-        font: 500 12px/1 var(--font-mono);
-        color: var(--muted);
-        font-variant-numeric: tabular-nums;
-      }
-
-      .brand__intro {
-        margin: 0;
-        color: var(--muted);
-        font-size: 13px;
-        max-width: 52ch;
-      }
-
-      .controls {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        flex-wrap: wrap;
-      }
-
-      .search {
-        position: relative;
-        display: flex;
-        align-items: center;
-      }
-
-      .search input {
-        height: 34px;
-        width: clamp(170px, 17vw, 250px);
-        padding: 0 34px 0 11px;
-        border: 1px solid var(--line);
-        border-radius: 9px;
-        background: var(--card);
-        color: var(--ink);
-        font: 13px/1 var(--font-sans);
-        outline: none;
-        transition: border-color 120ms ease, box-shadow 120ms ease;
-      }
-
-      .search input:focus-visible {
-        border-color: var(--line-strong);
-        box-shadow: 0 0 0 3px rgb(20 19 15 / 0.06);
-      }
-
-      .search kbd {
-        position: absolute;
-        right: 8px;
-        font: 500 10px/1 var(--font-mono);
-        color: var(--faint);
-        border: 1px solid var(--line);
-        border-radius: 5px;
-        padding: 3px 5px;
-        pointer-events: none;
-      }
-
-      .chips {
-        display: flex;
-        gap: 5px;
-        padding: 3px;
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        background: var(--card);
-      }
-
-      .chip {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        height: 26px;
-        padding: 0 9px;
-        border: 0;
-        border-radius: 7px;
-        background: transparent;
-        color: var(--muted);
-        font: 500 11px/1 var(--font-mono);
-        letter-spacing: 0.04em;
-        cursor: pointer;
-        transition: background 120ms ease, color 120ms ease;
-      }
-
-      .chip::before {
-        content: "";
-        width: 6px;
-        height: 6px;
-        border-radius: 999px;
-        background: var(--ring);
-        opacity: 0.9;
-      }
-
-      .chip[aria-pressed="false"]::before {
-        background: transparent;
-        box-shadow: inset 0 0 0 1px var(--faint);
-      }
-
-      .chip[aria-pressed="false"] {
-        color: var(--faint);
-        text-decoration: line-through;
-        text-decoration-thickness: 1px;
-      }
-
-      .chip:hover {
-        background: rgb(20 19 15 / 0.05);
-        color: var(--ink);
-      }
-
-      .count {
-        font: 500 11px/1 var(--font-mono);
-        color: var(--faint);
-        font-variant-numeric: tabular-nums;
+        font-size: 15px;
+        font-weight: 700;
         white-space: nowrap;
       }
 
-      .ghost {
-        height: 34px;
-        padding: 0 12px;
-        border: 1px solid var(--line);
-        border-radius: 9px;
-        background: transparent;
-        color: var(--ink);
-        font: 500 12px/1 var(--font-sans);
-        cursor: pointer;
+      .edition,
+      .count {
+        color: var(--taste-ink-muted);
+        white-space: nowrap;
       }
 
-      .ghost:hover {
-        border-color: var(--line-strong);
+
+      .controls {
+        margin-top: 6px;
+      }
+
+      .find {
+        display: flex;
+        align-items: center;
+        gap: 1ch;
+        color: var(--taste-ink-muted);
+      }
+
+      .find input {
+        height: var(--taste-cell-h);
+        width: 22ch;
+        padding: 0 6px;
+        border: 1px solid var(--taste-line);
+        background: var(--taste-panel);
+        color: var(--taste-ink);
+        outline: none;
+      }
+
+      .find input:focus-visible {
+        border-color: var(--taste-accent);
+      }
+
+      .filters {
+        display: flex;
+        gap: 2ch;
+        flex-wrap: wrap;
+      }
+
+      /* Text buttons in faint brackets, filled only while pressed or focused. */
+      .bracket {
+        height: var(--taste-cell-h);
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--taste-ink-strong);
+        cursor: pointer;
+        white-space: nowrap;
+      }
+
+      .bracket::before {
+        content: "[ ";
+        color: var(--taste-ink-faint);
+      }
+
+      .bracket::after {
+        content: " ]";
+        color: var(--taste-ink-faint);
+      }
+
+      .bracket:hover {
+        background: var(--taste-hover);
+      }
+
+      .bracket:focus-visible {
+        outline: none;
+        background: var(--taste-ink-strong);
+        color: var(--taste-ground);
+      }
+
+      .bracket:focus-visible::before,
+      .bracket:focus-visible::after {
+        color: inherit;
+      }
+
+      .toggle {
+        color: var(--taste-ink);
+      }
+
+      .toggle::before {
+        content: "[x] ";
+        color: var(--taste-ink-muted);
+      }
+
+      /* A checkbox is "[x] label", not a bracketed button. */
+      .toggle::after {
+        content: "";
+      }
+
+      .toggle[aria-pressed="false"] {
+        color: var(--taste-ink-faint);
+      }
+
+      .toggle[aria-pressed="false"]::before {
+        content: "[ ] ";
+        color: var(--taste-ink-faint);
       }
 
       .workspace {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) clamp(250px, 21vw, 330px);
-        gap: clamp(12px, 1.8vw, 32px);
+        grid-template-columns: minmax(0, 1fr) minmax(240px, 30%);
+        gap: 2ch;
         min-height: 0;
       }
 
@@ -303,52 +275,40 @@ const quadrantSummary = radar.quadrants.map((quadrant) => ({
         touch-action: manipulation;
       }
 
+      /* --- The plot: hairlines, ink squares, nothing else --- */
+
       .radar__band {
-        fill: var(--ring);
-        fill-opacity: 0.045;
-        stroke: var(--line);
-        stroke-width: 1;
-      }
-
-      .radar__band:first-child {
-        fill-opacity: 0;
-      }
-
-      .radar__edge {
         fill: none;
-        stroke: var(--line-strong);
+        stroke: var(--taste-line);
         stroke-width: 1;
+        vector-effect: non-scaling-stroke;
       }
 
       .radar__axis {
-        stroke: var(--line);
+        stroke: var(--taste-line-strong);
         stroke-width: 1;
-      }
-
-      .radar__core {
-        fill: var(--line-strong);
+        vector-effect: non-scaling-stroke;
       }
 
       .ring-label {
-        fill: var(--ring);
-        opacity: 0.26;
-        font: 700 28px/1 var(--font-sans);
-        letter-spacing: 0.18em;
-        text-anchor: middle;
-        dominant-baseline: middle;
-        pointer-events: none;
+        fill: var(--taste-ink-muted);
+        font: 400 10.5px/1 var(--taste-mono);
+        paint-order: stroke;
+        stroke: var(--taste-ground);
+        stroke-width: 3px;
+        stroke-linejoin: round;
         user-select: none;
       }
 
       .quadrant-label {
-        fill: var(--muted);
-        font: 500 13px/1 var(--font-mono);
-        letter-spacing: 0.16em;
-        text-transform: uppercase;
-        pointer-events: none;
+        fill: var(--taste-ink-muted);
+        font: 400 15px/1 var(--taste-mono);
+        paint-order: stroke;
+        stroke: var(--taste-ground);
+        stroke-width: 4px;
+        stroke-linejoin: round;
         user-select: none;
       }
-
       .mark {
         cursor: pointer;
         outline: none;
@@ -359,50 +319,40 @@ const quadrantSummary = radar.quadrants.map((quadrant) => ({
       }
 
       .mark__core {
-        fill: var(--ring);
-        stroke: var(--card);
-        stroke-width: 1.5;
-        transform-box: fill-box;
-        transform-origin: center;
-        transition: transform 130ms cubic-bezier(0.2, 0.7, 0.3, 1.4);
+        fill: var(--taste-ink);
+      }
+
+      .mark[data-moved] .mark__core {
+        fill: var(--taste-accent);
+      }
+
+      .mark__moved {
+        fill: var(--taste-accent);
       }
 
       .mark__label {
-        fill: var(--ink);
-        font: 480 15px/1 var(--font-sans);
+        fill: var(--taste-ink);
+        font: 400 15px/1 var(--taste-mono);
         paint-order: stroke;
-        stroke: var(--paper);
-        stroke-width: 3px;
+        stroke: var(--taste-ground);
+        stroke-width: 4px;
         stroke-linejoin: round;
-        opacity: 0.85;
-        transition: opacity 130ms ease;
         user-select: none;
       }
 
       .mark__label--floating {
         opacity: 0;
-        stroke-width: 4px;
-        font-weight: 560;
       }
 
-      .mark__moved {
-        fill: var(--ring);
-        opacity: 0.75;
-      }
-
-      .mark:hover .mark__core,
-      .mark:focus-visible .mark__core {
-        transform: scale(1.28);
+      .mark:hover .mark__core {
+        stroke: var(--taste-ink-strong);
+        stroke-width: 1.5;
       }
 
       .mark:hover .mark__label,
       .mark:focus-visible .mark__label,
       .mark.is-selected .mark__label {
-        opacity: 1;
-      }
-
-      .mark__label--floating {
-        transition: opacity 110ms ease;
+        text-decoration: underline;
       }
 
       .mark:hover .mark__label--floating,
@@ -413,291 +363,259 @@ const quadrantSummary = radar.quadrants.map((quadrant) => ({
       }
 
       .mark:focus-visible .mark__core {
-        stroke: var(--ink);
-        stroke-width: 2.5;
+        stroke: var(--taste-ink-strong);
+        stroke-width: 2;
       }
 
       .mark.is-selected .mark__core {
-        stroke: var(--ink);
-        stroke-width: 2.5;
-      }
-
-      .mark.is-selected .mark__label {
-        font-weight: 640;
+        stroke: var(--taste-ink-strong);
+        stroke-width: 2;
       }
 
       .is-filtering .mark {
-        opacity: 0.12;
-        transition: opacity 120ms ease;
+        opacity: 0.18;
       }
 
       .is-filtering .mark.is-match {
         opacity: 1;
       }
 
-      .is-filtering .mark.is-match .mark__label {
-        opacity: 1;
-      }
+      /* --- The pane --- */
 
-      .side {
-        min-height: 0;
+      .pane {
         display: flex;
         flex-direction: column;
-        border-left: 1px solid var(--line);
-        padding-left: clamp(12px, 1.5vw, 24px);
-        overflow: auto;
+        align-self: start;
+        max-height: 100%;
+        min-height: 0;
+        border: 1px solid var(--taste-line);
+        background: var(--taste-panel);
       }
 
-      .panel {
+      .pane__bar {
+        display: flex;
+        justify-content: space-between;
+        padding: 0 2ch;
+        background: var(--taste-element);
+        color: var(--taste-ink-strong);
+        border-bottom: 1px solid var(--taste-line);
+        text-transform: lowercase;
+      }
+
+      .pane__body {
+        padding: 0 2ch 12px;
+        overflow: auto;
+        min-height: 0;
+        text-transform: lowercase;
+      }
+
+      .pane p {
         margin: 0;
       }
 
-      .panel[hidden] {
-        display: none;
+      .pane .muted {
+        color: var(--taste-ink-muted);
       }
 
-      .panel__name {
-        margin: 10px 0 8px;
-        font-size: clamp(19px, 1.6vw, 23px);
-        font-weight: 620;
-        letter-spacing: -0.012em;
-        line-height: 1.15;
-      }
-
-      .panel__note {
-        margin: 0 0 14px;
-        color: var(--muted);
-        font-size: 13.5px;
-        max-width: 34ch;
-      }
-
-      .panel__link {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        max-width: 100%;
-        color: var(--ink);
-        font: 500 12.5px/1.2 var(--font-mono);
-        text-decoration: underline;
-        text-decoration-color: var(--line-strong);
-        text-underline-offset: 3px;
+      .pane h2 {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 700;
         overflow-wrap: anywhere;
       }
 
-      .panel__link:hover {
-        text-decoration-color: var(--ink);
+      .pane .meta {
+        margin-top: 12px;
+        color: var(--taste-ink-muted);
       }
 
-      .facts {
+      .pane h2 + p,
+      .pane .note {
+        margin-top: 12px;
+      }
+
+      .pane .note + p {
+        margin-top: 12px;
+      }
+
+      .panel__link::before {
+        content: "→ ";
+        color: var(--taste-ink-faint);
+      }
+
+      .pane dl {
         display: grid;
-        grid-template-columns: auto 1fr;
-        gap: 6px 14px;
-        margin: 18px 0 0;
-        padding-top: 14px;
-        border-top: 1px solid var(--line);
-        font-size: 12.5px;
+        grid-template-columns: 8ch 1fr;
+        gap: 0 1ch;
+        margin: 12px 0 0;
+        padding-top: 12px;
+        border-top: 1px solid var(--taste-line);
       }
 
-      .facts dt {
-        color: var(--faint);
-        font: 500 11px/1.6 var(--font-mono);
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
+      .fact {
+        display: contents;
       }
 
-      .facts dd {
+      .fact[hidden] {
+        display: none;
+      }
+
+      .pane dt {
+        color: var(--taste-ink-muted);
+      }
+
+      .pane dd {
         margin: 0;
-        color: var(--ink);
       }
 
-      .legend {
-        list-style: none;
-        margin: 14px 0 0;
+      .summary {
+        margin: 12px 0 0;
         padding: 0;
+        list-style: none;
+      }
+
+      .summary li {
         display: grid;
-        gap: 10px;
+        grid-template-columns: 1fr auto;
+        gap: 0 1ch;
       }
 
-      .legend__row {
-        display: grid;
-        grid-template-columns: 8px 1fr auto;
-        gap: 9px;
-        align-items: start;
-        font-size: 12.5px;
+      .summary .name {
+        color: var(--taste-ink-muted);
       }
 
-      .legend__swatch {
-        width: 8px;
-        height: 8px;
-        margin-top: 5px;
-        border-radius: 2px;
-        background: var(--ring);
+      .summary .n {
+        color: var(--taste-ink-faint);
+        text-align: right;
       }
 
-      .legend__label {
-        display: block;
-        font-weight: 600;
-        letter-spacing: 0.01em;
+      .summary .head {
+        margin-top: 12px;
+        color: var(--taste-ink-faint);
       }
 
-      .legend__blurb {
-        display: block;
-        color: var(--muted);
-        font-size: 12px;
-        line-height: 1.4;
+      .summary .head:first-child {
+        margin-top: 0;
       }
 
-      .legend__count {
-        font: 500 11px/1.6 var(--font-mono);
-        color: var(--faint);
-        font-variant-numeric: tabular-nums;
+      .foot {
+        display: flex;
+        justify-content: space-between;
+        gap: 2ch;
+        margin-top: 12px;
+        padding-top: 5px;
+        border-top: 1px solid var(--taste-line);
+        color: var(--taste-ink-muted);
       }
 
-      .hint {
-        margin: 20px 0 0;
-        color: var(--faint);
-        font-size: 12px;
-        line-height: 1.6;
+      .foot kbd {
+        font: inherit;
+        color: var(--taste-ink);
       }
 
-      .hint kbd {
-        font: 500 10.5px/1 var(--font-mono);
-        border: 1px solid var(--line);
-        border-radius: 4px;
-        padding: 2px 4px;
-      }
 
-      /* Index dialog */
+      /* --- Index dialog --- */
+
       .index {
         width: min(920px, 92vw);
         max-height: 84dvh;
         padding: 0;
-        border: 1px solid var(--line);
-        border-radius: 14px;
-        background: var(--card);
-        color: var(--ink);
-        box-shadow: 0 24px 60px -24px rgb(20 19 15 / 0.35);
+        border: 1px solid var(--taste-line-strong);
+        background: var(--taste-panel);
+        color: var(--taste-ink);
+        box-shadow: 2ch 24px 0 var(--taste-shadow);
       }
 
       .index::backdrop {
-        background: rgb(20 19 15 / 0.24);
+        background: color-mix(in srgb, var(--taste-ground) 72%, transparent);
       }
 
       .index__head {
         position: sticky;
         top: 0;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 16px;
-        padding: 16px 20px;
-        border-bottom: 1px solid var(--line);
-        background: var(--card);
         z-index: 1;
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 2ch;
+        padding: 0 2ch;
+        background: var(--taste-element);
+        border-bottom: 1px solid var(--taste-line);
+        text-transform: lowercase;
       }
 
       .index__body {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-        gap: 22px 28px;
-        padding: 20px;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 2ch;
+        padding: 12px 2ch 2ch;
+        text-transform: lowercase;
       }
 
-      .index__title {
-        margin: 0 0 2px;
-        font-size: 14px;
-        font-weight: 620;
-      }
-
-      .index__count {
-        font: 500 11px/1 var(--font-mono);
-        color: var(--faint);
+      .index h3 {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 700;
       }
 
       .index__group {
-        margin-top: 14px;
+        margin-top: 12px;
       }
 
       .index__ring {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        margin: 0 0 6px;
-        font: 500 10.5px/1 var(--font-mono);
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        color: var(--muted);
-      }
-
-      .index__ring::before {
-        content: "";
-        width: 6px;
-        height: 6px;
-        border-radius: 999px;
-        background: var(--ring);
+        margin: 0;
+        color: var(--taste-ink-muted);
       }
 
       .index__list {
         list-style: none;
         margin: 0;
         padding: 0;
-        display: grid;
-        gap: 2px;
       }
 
       .index__item {
         display: block;
         width: 100%;
-        padding: 4px 6px;
+        padding: 0 6px;
         margin-left: -6px;
         border: 0;
-        border-radius: 5px;
-        background: transparent;
-        color: var(--ink);
-        font: 13px/1.3 var(--font-sans);
+        background: none;
         text-align: left;
+        text-transform: lowercase;
         cursor: pointer;
       }
 
-      .index__item:hover,
+      .index__item:hover {
+        background: var(--taste-hover);
+      }
+
       .index__item:focus-visible {
-        background: rgb(20 19 15 / 0.06);
         outline: none;
+        background: var(--taste-ink-strong);
+        color: var(--taste-ground);
       }
 
       .index__item small {
-        color: var(--faint);
-        font: 500 10.5px/1 var(--font-mono);
-        margin-left: 6px;
+        color: var(--taste-ink-faint);
+        font-size: inherit;
       }
 
       .noscript {
-        padding: 0 20px 40px;
+        padding: 0 24px 24px;
+        text-transform: lowercase;
       }
 
       .noscript ul {
-        columns: 3 220px;
+        columns: 3 200px;
         list-style: none;
         margin: 12px 0 0;
         padding: 0;
-        font-size: 13px;
-      }
-
-      .noscript li {
-        margin-bottom: 4px;
-      }
-
-      .noscript small {
-        color: var(--faint);
-        margin-left: 6px;
-        font: 500 10.5px/1 var(--font-mono);
       }
 
       @media (prefers-reduced-motion: reduce) {
-        *,
-        *::before,
-        *::after {
-          transition-duration: 1ms !important;
+        * {
+          transition: none !important;
+          animation: none !important;
         }
       }
 
@@ -714,65 +632,69 @@ const quadrantSummary = radar.quadrants.map((quadrant) => ({
         .shell {
           height: auto;
           min-height: 100dvh;
-          padding-bottom: 32px;
+          padding-bottom: 24px;
         }
 
         .workspace {
           grid-template-columns: minmax(0, 1fr);
         }
 
+        .row {
+          flex-wrap: wrap;
+        }
+
+        .controls {
+          flex-wrap: wrap;
+          row-gap: 6px;
+        }
+
+
         .stage {
-          aspect-ratio: 1 / 1;
+          aspect-ratio: 1;
           width: 100%;
         }
 
-        .side {
-          border-left: 0;
-          border-top: 1px solid var(--line);
-          padding: 18px 0 0;
-          overflow: visible;
+        .pane {
+          max-height: none;
         }
       }
     </style>
   </head>
   <body data-radar-root>
     <div class="shell">
-      <header class="top">
-        <div class="brand">
-          <div class="brand__meta">
-            <h1>{radar.title}</h1>
-            <span class="brand__edition">{radar.edition}</span>
-          </div>
-          {radar.intro ? <p class="brand__intro">{radar.intro}</p> : null}
+      <header class="head">
+        <div class="row">
+          <h1>{radar.title.toLowerCase()}</h1>
+          <span class="edition">{radar.edition}</span>
+          <span class="spacer"></span>
+          <span class="count" data-count>{radar.entries.length} entries</span>
         </div>
 
-        <div class="controls">
-          <div class="search">
+        <div class="row controls">
+          <label class="find">
+            <span>find</span>
             <input
               id="radar-search"
               type="search"
-              placeholder="Search entries"
               autocomplete="off"
               spellcheck="false"
-              aria-label="Search entries"
+              aria-label="Find entries"
             />
-            <kbd>/</kbd>
-          </div>
-          <div class="chips" role="group" aria-label="Filter by ring">
+          </label>
+          <div class="filters" role="group" aria-label="Filter by ring">
             {radar.rings.map((ring) => (
               <button
-                class="chip"
+                class="bracket toggle"
                 type="button"
                 data-ring-filter={ring.id}
-                data-ring={ring.id}
                 aria-pressed="true"
               >
-                {ring.label}
+                {ring.label.toLowerCase()}
               </button>
             ))}
           </div>
-          <button class="ghost" type="button" data-index-open>Index</button>
-          <span class="count" data-count>{radar.entries.length} entries</span>
+          <span class="spacer"></span>
+          <button class="bracket" type="button" data-index-open>index</button>
         </div>
       </header>
 
@@ -781,58 +703,57 @@ const quadrantSummary = radar.quadrants.map((quadrant) => ({
           <Radar radar={radar} />
         </div>
 
-        <aside class="side" aria-label="Entry details">
-          <div class="panel" data-panel-empty>
-            <p class="eyebrow">Select an entry</p>
-            <p class="panel__note">Every dot is a decision. Click one to see why it sits there.</p>
-            <ul class="legend">
+        <aside class="pane">
+          <div class="pane__bar"><span>details</span></div>
+
+          <div class="pane__body" data-panel-summary>
+            <p class="meta">{radar.entries.length} entries · {radar.edition}</p>
+            <ul class="summary">
+              <li class="head">rings</li>
               {radar.rings.map((ring) => (
-                <li class="legend__row" data-ring={ring.id}>
-                  <span class="legend__swatch" aria-hidden="true"></span>
-                  <span>
-                    <span class="legend__label">{ring.label}</span>
-                    <span class="legend__blurb">{ring.blurb}</span>
-                  </span>
-                  <span class="legend__count">{countByRing.get(ring.id) ?? 0}</span>
+                <li>
+                  <span class="name">{ring.label.toLowerCase()}</span>
+                  <span class="n">{countByRing.get(ring.id) ?? 0}</span>
+                </li>
+              ))}
+              <li class="head">quadrants</li>
+              {radar.quadrants.map((quadrant) => (
+                <li>
+                  <span class="name">{quadrant.label.toLowerCase()}</span>
+                  <span class="n">{countByQuadrant.get(quadrant.id) ?? 0}</span>
                 </li>
               ))}
             </ul>
-            <p class="hint">
-              <kbd>/</kbd> search · <kbd>Esc</kbd> clear · arrow keys move through dots on the
-              browser's own tab order.
-            </p>
           </div>
 
-          <div class="panel" data-panel-entry hidden>
-            <p class="eyebrow" data-panel-meta></p>
-            <h2 class="panel__name" data-panel-name></h2>
-            <p class="panel__note" data-panel-note></p>
-            <a class="panel__link" data-panel-link target="_blank" rel="noreferrer noopener"></a>
-            <dl class="facts">
-              <dt>Quadrant</dt>
-              <dd data-panel-quadrant>—</dd>
-              <dt>Since</dt>
-              <dd data-panel-since>—</dd>
-              <dt>Movement</dt>
-              <dd data-panel-moved>—</dd>
+          <div class="pane__body" data-panel-entry hidden>
+            <p class="meta" data-panel-meta></p>
+            <h2 data-panel-name></h2>
+            <p class="note" data-panel-note></p>
+            <p><a class="panel__link" data-panel-link target="_blank" rel="noreferrer noopener"></a></p>
+            <dl>
+              <div class="fact"><dt>quadrant</dt><dd data-panel-quadrant></dd></div>
+              <div class="fact" data-fact="since"><dt>since</dt><dd data-panel-since></dd></div>
+              <div class="fact" data-fact="moved"><dt>movement</dt><dd data-panel-moved></dd></div>
             </dl>
           </div>
         </aside>
       </main>
+
+      <footer class="foot">
+        <span><kbd>/</kbd> find · <kbd>esc</kbd> clear</span>
+        <span>{radar.edition}</span>
+      </footer>
     </div>
 
     <noscript>
       <section class="noscript">
-        <p class="eyebrow">All entries</p>
+        <p class="eyebrow">all entries</p>
         <ul>
           {radar.entries.map((entry) => (
             <li>
-              {entry.url ? (
-                <a href={entry.url}>{entry.name}</a>
-              ) : (
-                <span>{entry.name}</span>
-              )}
-              <small>{quadrantById.get(entry.quadrant)?.label} · {entry.ring}</small>
+              {entry.url ? <a href={entry.url}>{entry.name}</a> : <span>{entry.name}</span>}
+              <small> · {quadrantById.get(entry.quadrant)?.label}</small>
             </li>
           ))}
         </ul>
@@ -841,31 +762,23 @@ const quadrantSummary = radar.quadrants.map((quadrant) => ({
 
     <dialog id="index-dialog" class="index" aria-label="All entries">
       <div class="index__head">
-        <div>
-          <p class="eyebrow">Index</p>
-          <p class="index__count">{radar.entries.length} entries · {radar.edition}</p>
-        </div>
-        <button class="ghost" type="button" data-index-close>Close</button>
+        <span>index</span>
+        <button class="bracket" type="button" data-index-close>close</button>
       </div>
       <div class="index__body">
         {quadrantSummary.map((quadrant) => (
           <section>
-            <h3 class="index__title">{quadrant.label}</h3>
-            <span class="index__count">{quadrant.count}</span>
+            <h3>{quadrant.label.toLowerCase()}</h3>
             {quadrant.groups.map((group) => (
-              <div class="index__group" data-ring={group.ring.id}>
-                <p class="index__ring">{group.ring.label}</p>
+              <div class="index__group">
+                <p class="index__ring">{group.ring.label.toLowerCase()}</p>
                 <ul class="index__list">
                   {group.entries.map((entry) => (
                     <li>
-                      <button
-                        class="index__item"
-                        type="button"
-                        data-index-key={slug(entry.name)}
-                      >
+                      <button class="index__item" type="button" data-index-key={slug(entry.name)}>
                         {entry.name}
-                        {entry.moved === "up" ? <small>↑</small> : null}
-                        {entry.moved === "down" ? <small>↓</small> : null}
+                        {entry.moved === "up" ? <small> ↑</small> : null}
+                        {entry.moved === "down" ? <small> ↓</small> : null}
                       </button>
                     </li>
                   ))}

@@ -36,8 +36,8 @@ export function initRadar(): void {
   const marks = [...document.querySelectorAll<SVGAElement>("[data-key][data-ring]")]
   const search = document.querySelector<HTMLInputElement>("#radar-search")
   const count = document.querySelector<HTMLElement>("[data-count]")
-  const emptyPanel = document.querySelector<HTMLElement>("[data-panel-empty]")
   const entryPanel = document.querySelector<HTMLElement>("[data-panel-entry]")
+  const summaryPanel = document.querySelector<HTMLElement>("[data-panel-summary]")
   const panelMeta = document.querySelector<HTMLElement>("[data-panel-meta]")
   const panelName = document.querySelector<HTMLElement>("[data-panel-name]")
   const panelNote = document.querySelector<HTMLElement>("[data-panel-note]")
@@ -86,8 +86,8 @@ export function initRadar(): void {
     const entry = key ? entries.get(key) : undefined
     const hasEntry = Boolean(entry)
 
-    if (emptyPanel) emptyPanel.hidden = hasEntry
     if (entryPanel) entryPanel.hidden = !hasEntry
+    if (summaryPanel) summaryPanel.hidden = hasEntry
     if (!entry) return
 
     if (panelMeta) panelMeta.textContent = `${entry.quadrant} · ${entry.ring}`
@@ -96,11 +96,14 @@ export function initRadar(): void {
       panelNote.textContent = text(entry.note)
       panelNote.hidden = !entry.note
     }
-    if (panelSince) panelSince.textContent = text(entry.since) || "—"
+    const sinceRow = document.querySelector<HTMLElement>('[data-fact="since"]')
+    const movedRow = document.querySelector<HTMLElement>('[data-fact="moved"]')
+    if (panelSince) panelSince.textContent = text(entry.since)
+    if (sinceRow) sinceRow.hidden = !entry.since
     if (panelMoved) {
-      panelMoved.textContent =
-        entry.moved === "up" ? "Moved up" : entry.moved === "down" ? "Moved down" : "Unchanged"
+      panelMoved.textContent = entry.moved === "up" ? "up" : entry.moved === "down" ? "down" : ""
     }
+    if (movedRow) movedRow.hidden = !entry.moved
     if (panelQuadrant) panelQuadrant.textContent = entry.quadrant
     if (panelLink) {
       if (entry.url) {

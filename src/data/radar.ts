@@ -35,27 +35,27 @@ export const radar: RadarConfig = {
   quadrants: [
     {
       id: "languages",
-      label: "Languages",
+      label: "Languages & runtimes",
       corner: "tl",
-      blurb: "Languages and their runtimes.",
+      blurb: "Languages, runtimes and the query languages we write.",
     },
     {
       id: "frameworks",
-      label: "Frameworks",
+      label: "Frameworks & libraries",
       corner: "tr",
-      blurb: "Application and UI frameworks.",
+      blurb: "Frameworks, libraries and the build tools around them.",
     },
     {
       id: "infrastructure",
-      label: "Infrastructure",
+      label: "Data & infrastructure",
       corner: "bl",
-      blurb: "Where the code runs.",
+      blurb: "Data stores, hosting and the platform underneath.",
     },
     {
       id: "tooling",
-      label: "Tooling",
+      label: "DevEx & tooling",
       corner: "br",
-      blurb: "What we build and operate with.",
+      blurb: "What we build, test and operate with.",
     },
   ],
 
@@ -238,7 +238,7 @@ export const radar: RadarConfig = {
     },
     {
       name: "Bun",
-      quadrant: "tooling",
+      quadrant: "languages",
       ring: "trial",
       url: "https://bun.sh",
     },

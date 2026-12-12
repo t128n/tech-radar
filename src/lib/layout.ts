@@ -213,8 +213,8 @@ export function placeDots(seeds: DotSeed[], options: LayoutOptions = {}): Placed
 const CHAR_WIDTH = 8.2
 const LABEL_HEIGHT = 16
 
-export function estimateLabelWidth(name: string): number {
-  return Math.max(18, name.length * CHAR_WIDTH)
+export function estimateLabelWidth(name: string, charWidth = CHAR_WIDTH): number {
+  return Math.max(18, name.length * charWidth)
 }
 
 function overlaps(a: LabelBox, b: { x: number; y: number; width: number; height: number }): boolean {
@@ -230,20 +230,21 @@ function labelCandidates(
   dot: PlacedDot,
   dotRadius: number,
   width: number,
+  height: number,
 ): LabelBox[] {
   const gap = dotRadius + 4
-  const line = 4 // baseline alignment for a 12px label
+  const line = 4 // baseline alignment for the label's cap height
   const x = dot.x
   const y = dot.y
   return [
-    { x: x + gap, y: y - LABEL_HEIGHT / 2 + line / 2, width, height: LABEL_HEIGHT, anchor: "start" },
-    { x: x - gap - width, y: y - LABEL_HEIGHT / 2 + line / 2, width, height: LABEL_HEIGHT, anchor: "start" },
-    { x: x - width / 2, y: y - gap - LABEL_HEIGHT, width, height: LABEL_HEIGHT, anchor: "start" },
-    { x: x - width / 2, y: y + gap + 2, width, height: LABEL_HEIGHT, anchor: "start" },
-    { x: x + gap * 0.8, y: y - gap * 0.8 - LABEL_HEIGHT, width, height: LABEL_HEIGHT, anchor: "start" },
-    { x: x + gap * 0.8, y: y + gap * 0.8 + 2, width, height: LABEL_HEIGHT, anchor: "start" },
-    { x: x - gap * 0.8 - width, y: y - gap * 0.8 - LABEL_HEIGHT, width, height: LABEL_HEIGHT, anchor: "start" },
-    { x: x - gap * 0.8 - width, y: y + gap * 0.8 + 2, width, height: LABEL_HEIGHT, anchor: "start" },
+    { x: x + gap, y: y - height / 2 + line / 2, width, height, anchor: "start" },
+    { x: x - gap - width, y: y - height / 2 + line / 2, width, height, anchor: "start" },
+    { x: x - width / 2, y: y - gap - height, width, height, anchor: "start" },
+    { x: x - width / 2, y: y + gap + 2, width, height, anchor: "start" },
+    { x: x + gap * 0.8, y: y - gap * 0.8 - height, width, height, anchor: "start" },
+    { x: x + gap * 0.8, y: y + gap * 0.8 + 2, width, height, anchor: "start" },
+    { x: x - gap * 0.8 - width, y: y - gap * 0.8 - height, width, height, anchor: "start" },
+    { x: x - gap * 0.8 - width, y: y + gap * 0.8 + 2, width, height, anchor: "start" },
   ]
 }
 
@@ -253,10 +254,17 @@ function labelCandidates(
  */
 export function placeLabels(
   dots: PlacedDot[],
-  options: { size?: number; dotRadius?: number } = {},
+  options: {
+    size?: number
+    dotRadius?: number
+    charWidth?: number
+    labelHeight?: number
+  } = {},
 ): Map<string, LabelBox> {
   const size = options.size ?? DEFAULTS.size
   const dotRadius = options.dotRadius ?? DEFAULTS.dotRadius
+  const charWidth = options.charWidth ?? CHAR_WIDTH
+  const labelHeight = options.labelHeight ?? LABEL_HEIGHT
   const placed = new Map<string, LabelBox>()
   const obstacles = dots.map((dot) => ({
     x: dot.x - dotRadius - 1,
@@ -271,8 +279,8 @@ export function placeLabels(
   })
 
   for (const dot of ordered) {
-    const width = estimateLabelWidth(dot.name)
-    const candidate = labelCandidates(dot, dotRadius, width).find((box) => {
+    const width = estimateLabelWidth(dot.name, charWidth)
+    const candidate = labelCandidates(dot, dotRadius, width, labelHeight).find((box) => {
       if (box.x < 6 || box.y < 6 || box.x + box.width > size - 6 || box.y + box.height > size - 6) {
         return false
       }

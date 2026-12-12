@@ -9,11 +9,13 @@ interface Props {
 
 const { radar } = Astro.props
 
-const SIZE = 800
+// 1 unit = 1px at full size, so 15px labels stay 15px and hairlines stay 1px.
+const SIZE = 660
 const CENTRE = SIZE / 2
-const RADIUS = 340
-const DOT_RADIUS = 8
+const RADIUS = 300
+const DOT = 4.8
 const OUTER = RING_EDGES[RING_EDGES.length - 1]! * RADIUS
+const CH = 9.03 // 1ch at 15px JetBrains Mono
 
 const ringIndex = new Map(radar.rings.map((ring, index) => [ring.id, index]))
 const quadrantById = new Map(radar.quadrants.map((quadrant) => [quadrant.id, quadrant]))
@@ -26,22 +28,34 @@ const seeds: DotSeed[] = radar.entries.map((entry) => ({
   corner: (quadrantById.get(entry.quadrant)?.corner ?? "tl") as Corner,
 }))
 
-const dots = placeDots(seeds, { size: SIZE, radius: RADIUS, dotRadius: DOT_RADIUS })
-const labels = placeLabels(dots, { size: SIZE, dotRadius: DOT_RADIUS })
+const dots = placeDots(seeds, {
+  size: SIZE,
+  radius: RADIUS,
+  dotRadius: DOT,
+  gap: 7,
+  arcPadding: 5,
+})
+const labels = placeLabels(dots, {
+  size: SIZE,
+  dotRadius: DOT,
+  charWidth: CH,
+  labelHeight: 16,
+})
 const entryByKey = new Map(radar.entries.map((entry) => [slug(entry.name), entry]))
 
 const bandEdge = (ring: number) => (RING_EDGES[ring] ?? RING_EDGES[0]) * RADIUS
 const bandStart = (ring: number) => (ring === 0 ? 0.04 * RADIUS : bandEdge(ring - 1))
 const ringLabelY = (ring: number) => CENTRE - (bandStart(ring) + bandEdge(ring)) / 2
 
-const labelRadius = OUTER + 60
-const diagonal = labelRadius / Math.SQRT2
 const cornerLabel = {
-  tl: { x: CENTRE - diagonal, y: CENTRE - diagonal + 4, anchor: "middle" },
-  tr: { x: CENTRE + diagonal, y: CENTRE - diagonal + 4, anchor: "middle" },
-  br: { x: CENTRE + diagonal, y: CENTRE + diagonal + 4, anchor: "middle" },
-  bl: { x: CENTRE - diagonal, y: CENTRE + diagonal + 4, anchor: "middle" },
+  tl: { x: 14, y: 24, anchor: "start" },
+  tr: { x: 646, y: 24, anchor: "end" },
+  br: { x: 646, y: 646, anchor: "end" },
+  bl: { x: 14, y: 646, anchor: "start" },
 } as const
+
+// Screen-space angle of the outward radius at a maths angle: 0 = right, 90 = up.
+const outward = (angle: number) => 90 - angle
 
 const payload = radar.entries.map((entry) => ({
   key: slug(entry.name),
@@ -70,21 +84,28 @@ const data = JSON.stringify({ edition: radar.edition, entries: payload }).replac
   aria-label={`${radar.title} ${radar.edition}: ${radar.entries.length} entries in ${radar.quadrants.length} quadrants and ${radar.rings.length} rings`}
 >
   <g class="radar__grid" aria-hidden="true">
-    {radar.rings.map((ring, index) => (
-      <circle class="radar__band" cx={CENTRE} cy={CENTRE} r={bandEdge(index)} data-ring={ring.id} />
+    {radar.rings.map((_ring, index) => (
+      <circle class="radar__band" cx={CENTRE} cy={CENTRE} r={bandEdge(index)} />
     ))}
-    <circle class="radar__edge" cx={CENTRE} cy={CENTRE} r={OUTER} />
     <line class="radar__axis" x1={CENTRE} y1={CENTRE - OUTER} x2={CENTRE} y2={CENTRE + OUTER} />
     <line class="radar__axis" x1={CENTRE - OUTER} y1={CENTRE} x2={CENTRE + OUTER} y2={CENTRE} />
-    <circle class="radar__core" cx={CENTRE} cy={CENTRE} r={3.5} />
   </g>
 
   <g class="radar__ring-labels" aria-hidden="true">
-    {radar.rings.map((ring, index) => (
-      <text class="ring-label" data-ring={ring.id} x={CENTRE} y={ringLabelY(index)}>
-        {ring.label.toUpperCase()}
-      </text>
-    ))}
+    {radar.rings.map((ring, index) => {
+      const y = ringLabelY(index)
+      return (
+        <text
+          class="ring-label"
+          x={CENTRE - 7}
+          y={y}
+          transform={`rotate(-90 ${CENTRE - 7} ${y})`}
+          text-anchor="middle"
+        >
+          {ring.label.toLowerCase()}
+        </text>
+      )
+    })}
   </g>
 
   <g class="radar__quadrant-labels" aria-hidden="true">
@@ -92,7 +113,7 @@ const data = JSON.stringify({ edition: radar.edition, entries: payload }).replac
       const spot = cornerLabel[quadrant.corner]
       return (
         <text class="quadrant-label" x={spot.x} y={spot.y} text-anchor={spot.anchor}>
-          {quadrant.label}
+          {quadrant.label.toLowerCase()}
         </text>
       )
     })}
@@ -105,9 +126,15 @@ const data = JSON.stringify({ edition: radar.edition, entries: payload }).replac
       const ring = radar.rings[dot.ringIndex]
       if (!entry || !ring) return null
       const leftSide = dot.x < CENTRE
-      const floatingX = leftSide ? dot.x - DOT_RADIUS - 6 : dot.x + DOT_RADIUS + 6
+      const floatingX = leftSide ? dot.x - DOT - 6 : dot.x + DOT + 6
       const labelX = label ? label.x : floatingX
       const labelY = label ? label.y + 12 : dot.y + 5
+      const dx = (dot.x - CENTRE) / dot.radius
+      const dy = (dot.y - CENTRE) / dot.radius
+      const marker = entry.moved === "up" ? -1 : entry.moved === "down" ? 1 : 0
+      const mx = dot.x + dx * marker * (DOT + 6)
+      const my = dot.y + dy * marker * (DOT + 6)
+      const rotation = outward(dot.angle) + (entry.moved === "up" ? 180 : 0)
       return (
         <a
           class="mark"
@@ -115,18 +142,22 @@ const data = JSON.stringify({ edition: radar.edition, entries: payload }).replac
           data-key={dot.key}
           data-ring={ring.id}
           data-quadrant={entry.quadrant}
-          aria-label={`${entry.name}, ${ring.label}, ${quadrantByCorner.get(dot.corner)?.label ?? entry.quadrant}`}
+          data-moved={entry.moved}
+          aria-label={`${entry.name}, ${ring.label.toLowerCase()}, ${quadrantByCorner.get(dot.corner)?.label.toLowerCase() ?? entry.quadrant}${entry.moved === "up" ? ", moved in" : entry.moved === "down" ? ", moved out" : ""}`}
         >
-          <circle class="mark__hit" cx={dot.x} cy={dot.y} r={18} />
-          <circle class="mark__core" cx={dot.x} cy={dot.y} r={DOT_RADIUS} />
-          {entry.moved ? (
+          <rect class="mark__hit" x={dot.x - 12} y={dot.y - 12} width={24} height={24} />
+          <rect
+            class="mark__core"
+            x={dot.x - DOT}
+            y={dot.y - DOT}
+            width={DOT * 2}
+            height={DOT * 2}
+          />
+          {marker !== 0 ? (
             <path
-              class={`mark__moved mark__moved--${entry.moved}`}
-              d={
-                entry.moved === "up"
-                  ? `M ${dot.x - 4} ${dot.y - DOT_RADIUS - 4} L ${dot.x + 4} ${dot.y - DOT_RADIUS - 4} L ${dot.x} ${dot.y - DOT_RADIUS - 11} Z`
-                  : `M ${dot.x - 4} ${dot.y + DOT_RADIUS + 4} L ${dot.x + 4} ${dot.y + DOT_RADIUS + 4} L ${dot.x} ${dot.y + DOT_RADIUS + 11} Z`
-              }
+              class="mark__moved"
+              d="M 0 -4 L 4 2 L -4 2 Z"
+              transform={`translate(${mx} ${my}) rotate(${rotation})`}
             />
           ) : null}
           <text
@@ -135,7 +166,7 @@ const data = JSON.stringify({ edition: radar.edition, entries: payload }).replac
             y={labelY}
             text-anchor={label ? "start" : leftSide ? "end" : "start"}
           >
-            {entry.name}
+            {entry.name.toLowerCase()}
           </text>
         </a>
       )
