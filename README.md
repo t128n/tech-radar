@@ -1,10 +1,8 @@
 # t128n's tech radar
 
-My tech radar: four quadrants, four rings, one numbered blip per entry. A directory beside each quadrant lists its entries by ring, and hover or focus ties a row to its blip. Click either to open the note, URL and movement. Search opens on `/` or `Cmd/Ctrl+K`, and every entry has a deep link such as `#postgresql`.
+My tech radar, as a static page: four quadrants, four rings, one numbered blip per entry.
 
 ## Run it
-
-Install dependencies, then start the dev server and open the URL it prints:
 
 ```bash
 bun install
