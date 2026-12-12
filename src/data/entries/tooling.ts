@@ -28,4 +28,5 @@ export const tooling = entriesFor("tooling", [
   { name: "uv", ring: "adopt", url: "https://docs.astral.sh/uv/" },
   { name: "webreel", ring: "adopt", url: "https://github.com/t128n/webreel" },
   { name: "Zed", ring: "adopt", url: "https://zed.dev" },
+  { name: "isocast", ring: "assess", url: "https://github.com/anomalyco/isocast" },
 ])
