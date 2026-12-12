@@ -1,6 +1,6 @@
-# Tech Radar
+# t128n's tech radar
 
-A tech radar on one page: four quadrants, four rings, one numbered blip per entry. A directory beside each quadrant lists its entries by ring, and hover or focus ties a row to its blip. Click either to open the note, URL and movement. Search opens on `/` or `Cmd/Ctrl+K`, and every entry has a deep link such as `#postgresql`.
+My tech radar: four quadrants, four rings, one numbered blip per entry. A directory beside each quadrant lists its entries by ring, and hover or focus ties a row to its blip. Click either to open the note, URL and movement. Search opens on `/` or `Cmd/Ctrl+K`, and every entry has a deep link such as `#postgresql`.
 
 ## Run it
 
