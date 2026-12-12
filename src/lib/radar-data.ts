@@ -1,4 +1,4 @@
-import type { Corner } from "./layout"
+import type { Corner } from "#/lib/layout"
 
 export interface Ring {
   /** Stable id, used in `data-ring` and deep links. */
@@ -24,8 +24,8 @@ export interface Entry {
   url?: string
   /** One or two sentences for the detail panel. */
   note?: string
-  /** Movement since the last edition. */
-  moved?: "up" | "down"
+  /** Change since the last edition. */
+  change?: "up" | "down" | "new"
   /** First edition this entry appeared in. */
   since?: string
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { ARCS, placeDots, placeLabels, type DotSeed } from "./layout"
+import { ARCS, placeDots, type DotSeed } from "#/lib/layout"
 
 const seeds: DotSeed[] = [
   { key: "a", name: "Alpha", ringIndex: 0, corner: "tr" },
@@ -12,17 +12,18 @@ const seeds: DotSeed[] = [
 
 const options = { size: 900, radius: 320, dotRadius: 7.5 }
 
+const bands = [
+  [0.04, 0.46],
+  [0.46, 0.64],
+  [0.64, 0.81],
+  [0.81, 0.98],
+] as const
+
 const normalise = (deg: number) => ((deg % 360) + 360) % 360
 
 describe("placeDots", () => {
   it("keeps every dot inside its ring and quadrant", () => {
     const dots = placeDots(seeds, options)
-    const bands = [
-      [0.04, 0.4],
-      [0.4, 0.66],
-      [0.66, 0.85],
-      [0.85, 0.98],
-    ] as const
 
     for (const dot of dots) {
       const band = bands[dot.ringIndex]!
@@ -63,50 +64,77 @@ describe("placeDots", () => {
     const angles = new Set(dots.map((dot) => Math.round(dot.angle)))
     expect(angles.size).toBeGreaterThan(18)
   })
-})
 
-describe("placeLabels", () => {
-  it("never overlaps labels with each other or with dots", () => {
-    const dots = placeDots(seeds, options)
-    const labels = placeLabels(dots, options)
-    const boxes = [...labels.values()]
-
-    for (let i = 0; i < boxes.length; i += 1) {
-      const a = boxes[i]!
-      expect(a.x).toBeGreaterThanOrEqual(0)
-      expect(a.y).toBeGreaterThanOrEqual(0)
-      expect(a.x + a.width).toBeLessThanOrEqual(900)
-      expect(a.y + a.height).toBeLessThanOrEqual(900)
-
-      for (let j = i + 1; j < boxes.length; j += 1) {
-        const b = boxes[j]!
-        const overlaps =
-          a.x < b.x + b.width &&
-          b.x < a.x + a.width &&
-          a.y < b.y + b.height &&
-          b.y < a.y + a.height
-        expect(overlaps).toBe(false)
-      }
-
-      for (const dot of dots) {
-        const dotBox = {
-          x: dot.x - 7.5,
-          y: dot.y - 7.5,
-          width: 15,
-          height: 15,
+  it("keeps an 80-entry radar free of overlapping dots", () => {
+    const corners = ["tl", "tr", "bl", "br"] as const
+    const many: DotSeed[] = []
+    let id = 0
+    for (const corner of corners) {
+      for (let ringIndex = 0; ringIndex < 4; ringIndex += 1) {
+        for (let index = 0; index < 5; index += 1) {
+          id += 1
+          many.push({ key: `entry-${id}`, name: `Entry ${id}`, ringIndex, corner })
         }
-        const overlaps =
-          a.x < dotBox.x + dotBox.width &&
-          dotBox.x < a.x + a.width &&
-          a.y < dotBox.y + dotBox.height &&
-          dotBox.y < a.y + a.height
-        expect(overlaps).toBe(false)
       }
+    }
+
+    const dotRadius = 8.5
+    const dots = placeDots(many, {
+      size: 720,
+      radius: 300,
+      dotRadius,
+      gap: 9,
+      arcPadding: 11,
+    })
+    expect(dots).toHaveLength(80)
+
+    for (let i = 0; i < dots.length; i += 1) {
+      for (let j = i + 1; j < dots.length; j += 1) {
+        const a = dots[i]!
+        const b = dots[j]!
+        const distance = Math.hypot(a.x - b.x, a.y - b.y)
+        expect(distance).toBeGreaterThanOrEqual(dotRadius * 2)
+      }
+    }
+
+    for (const dot of dots) {
+      const band = bands[dot.ringIndex]!
+      expect(dot.radius / 300).toBeGreaterThanOrEqual(band[0] - 0.002)
+      expect(dot.radius / 300).toBeLessThanOrEqual(band[1] + 0.002)
+      const [start, end] = ARCS[dot.corner]
+      const angle = normalise(dot.angle)
+      expect(angle).toBeGreaterThanOrEqual(start)
+      expect(angle).toBeLessThanOrEqual(end)
     }
   })
 
-  it("places labels for sparse radars", () => {
-    const dots = placeDots(seeds, options)
-    expect(placeLabels(dots, options).size).toBe(seeds.length)
+  it("keeps dots out of reserved boxes", () => {
+    const crowded: DotSeed[] = []
+    for (let index = 0; index < 12; index += 1) {
+      crowded.push({
+        key: `assess-${index}`,
+        name: `Assess ${index}`,
+        ringIndex: 2,
+        corner: index % 2 === 0 ? "tl" : "tr",
+      })
+    }
+    const reserved = [{ x: 450 - 70, y: 180, width: 140, height: 33 }]
+    const dots = placeDots(crowded, { ...options, reserved })
+    for (const dot of dots) {
+      const box = {
+        x: dot.x - 7.5,
+        y: dot.y - 7.5,
+        width: 15,
+        height: 15,
+      }
+      for (const area of reserved) {
+        const overlaps =
+          box.x < area.x + area.width &&
+          area.x < box.x + box.width &&
+          box.y < area.y + area.height &&
+          area.y < box.y + box.height
+        expect(overlaps).toBe(false)
+      }
+    }
   })
 })

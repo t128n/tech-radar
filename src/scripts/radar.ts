@@ -1,4 +1,5 @@
 interface EntryPayload {
+  id: number
   key: string
   name: string
   quadrant: string
@@ -8,7 +9,7 @@ interface EntryPayload {
   url: string | null
   note: string | null
   since: string | null
-  moved: "up" | "down" | null
+  change: "up" | "down" | "new" | null
 }
 
 interface Payload {
@@ -33,174 +34,283 @@ export function initRadar(): void {
   if (!root) return
 
   const entries = new Map(payload.entries.map((entry) => [entry.key, entry]))
-  const marks = [...document.querySelectorAll<SVGAElement>("[data-key][data-ring]")]
-  const search = document.querySelector<HTMLInputElement>("#radar-search")
-  const count = document.querySelector<HTMLElement>("[data-count]")
-  const entryPanel = document.querySelector<HTMLElement>("[data-panel-entry]")
-  const summaryPanel = document.querySelector<HTMLElement>("[data-panel-summary]")
-  const panelMeta = document.querySelector<HTMLElement>("[data-panel-meta]")
-  const panelName = document.querySelector<HTMLElement>("[data-panel-name]")
-  const panelNote = document.querySelector<HTMLElement>("[data-panel-note]")
-  const panelLink = document.querySelector<HTMLAnchorElement>("[data-panel-link]")
-  const panelSince = document.querySelector<HTMLElement>("[data-panel-since]")
-  const panelMoved = document.querySelector<HTMLElement>("[data-panel-moved]")
-  const panelQuadrant = document.querySelector<HTMLElement>("[data-panel-quadrant]")
-  const chips = [...document.querySelectorAll<HTMLButtonElement>("[data-ring-filter]")]
-  const indexDialog = document.querySelector<HTMLDialogElement>("#index-dialog")
+  const marks = [...root.querySelectorAll<SVGElement>("[data-mark-key]")]
+  const items = [...root.querySelectorAll<HTMLButtonElement>("[data-entry-key]")]
+  const radar = root.querySelector<SVGSVGElement>("svg.radar")
 
-  const hiddenRings = new Set<string>()
-  let query = ""
-  let selected: string | null = null
+  const detail = document.querySelector<HTMLDialogElement>("#entry-dialog")
+  const detailTitle = document.querySelector<HTMLElement>("[data-entry-title]")
+  const detailMeta = document.querySelector<HTMLElement>("[data-entry-meta]")
+  const detailChange = document.querySelector<HTMLElement>("[data-entry-change]")
+  const detailNote = document.querySelector<HTMLElement>("[data-entry-note]")
+  const detailLink = document.querySelector<HTMLAnchorElement>("[data-entry-link]")
+  const detailLinkRow = document.querySelector<HTMLElement>("[data-entry-link-row]")
+  const detailClose = document.querySelector<HTMLElement>("[data-entry-close]")
 
-  const matches = (entry: EntryPayload): boolean => {
-    if (hiddenRings.has(entry.ringId)) return false
-    if (!query) return true
-    const haystack = `${entry.name} ${entry.ring} ${entry.quadrant} ${text(entry.note)}`.toLowerCase()
-    return haystack.includes(query)
-  }
-
-  const applyFilters = (): void => {
-    let visible = 0
-    for (const mark of marks) {
-      const key = mark.dataset.key ?? ""
-      const entry = entries.get(key)
-      const hit = entry ? matches(entry) : false
-      mark.classList.toggle("is-match", hit)
-      if (hit) visible += 1
-    }
-    root.classList.toggle("is-filtering", query !== "" || hiddenRings.size > 0)
-    if (count) {
-      count.textContent =
-        query !== "" || hiddenRings.size > 0
-          ? `${visible} of ${payload.entries.length}`
-          : `${payload.entries.length} entries`
-    }
-  }
-
-  const render = (key: string | null): void => {
-    selected = key
-    for (const mark of marks) {
-      mark.classList.toggle("is-selected", mark.dataset.key === key)
-    }
-
-    const entry = key ? entries.get(key) : undefined
-    const hasEntry = Boolean(entry)
-
-    if (entryPanel) entryPanel.hidden = !hasEntry
-    if (summaryPanel) summaryPanel.hidden = hasEntry
-    if (!entry) return
-
-    if (panelMeta) panelMeta.textContent = `${entry.quadrant} · ${entry.ring}`
-    if (panelName) panelName.textContent = entry.name
-    if (panelNote) {
-      panelNote.textContent = text(entry.note)
-      panelNote.hidden = !entry.note
-    }
-    const sinceRow = document.querySelector<HTMLElement>('[data-fact="since"]')
-    const movedRow = document.querySelector<HTMLElement>('[data-fact="moved"]')
-    if (panelSince) panelSince.textContent = text(entry.since)
-    if (sinceRow) sinceRow.hidden = !entry.since
-    if (panelMoved) {
-      panelMoved.textContent = entry.moved === "up" ? "up" : entry.moved === "down" ? "down" : ""
-    }
-    if (movedRow) movedRow.hidden = !entry.moved
-    if (panelQuadrant) panelQuadrant.textContent = entry.quadrant
-    if (panelLink) {
-      if (entry.url) {
-        panelLink.href = entry.url
-        panelLink.hidden = false
-        panelLink.textContent = new URL(entry.url).host.replace(/^www\./, "")
-      } else {
-        panelLink.removeAttribute("href")
-        panelLink.hidden = true
-      }
-    }
-  }
+  const searchDialog = document.querySelector<HTMLDialogElement>("#search-dialog")
+  const searchInput = document.querySelector<HTMLInputElement>("#search-input")
+  const searchResults = document.querySelector<HTMLUListElement>("#search-results")
+  const searchStatus = document.querySelector<HTMLElement>("[data-search-status]")
 
   const setHash = (key: string | null): void => {
     const next = key ? `#${key}` : `${location.pathname}${location.search}`
     history.replaceState(null, "", next)
   }
 
-  const select = (key: string | null, options: { hash?: boolean } = {}): void => {
-    render(key)
+  const setCurrentMark = (key: string | null): void => {
+    for (const mark of marks) {
+      mark.classList.toggle("is-current", mark.dataset.markKey === key)
+    }
+    for (const item of items) {
+      item.classList.toggle("is-current", item.dataset.entryKey === key)
+    }
+  }
+
+  const clearHighlight = (): void => {
+    radar?.classList.remove("is-highlighting")
+    for (const mark of marks) mark.classList.remove("is-highlighted")
+    for (const item of items) item.classList.remove("is-active")
+  }
+
+  const highlight = (key: string): void => {
+    if (!radar) return
+    radar.classList.add("is-highlighting")
+    for (const mark of marks) {
+      mark.classList.toggle("is-highlighted", mark.dataset.markKey === key)
+    }
+    for (const item of items) {
+      item.classList.toggle("is-active", item.dataset.entryKey === key)
+    }
+  }
+
+  const openDetail = (key: string, options: { hash?: boolean } = {}): void => {
+    const entry = entries.get(key)
+    if (!entry || !detail) return
+
+    if (detailTitle) detailTitle.textContent = `${entry.id}. ${entry.name}`
+    if (detailMeta) detailMeta.textContent = `${entry.ring} · ${entry.quadrant}`
+    if (detailChange) {
+      detailChange.textContent =
+        entry.change === "up"
+          ? "Moved in"
+          : entry.change === "down"
+            ? "Moved out"
+            : entry.change === "new"
+              ? "New"
+              : ""
+      detailChange.hidden = !entry.change
+    }
+    if (detailNote) {
+      detailNote.textContent = text(entry.note)
+      detailNote.hidden = !entry.note
+    }
+    if (detailLink && detailLinkRow) {
+      if (entry.url) {
+        detailLink.href = entry.url
+        detailLink.textContent = new URL(entry.url).host.replace(/^www\./, "")
+        detailLinkRow.hidden = false
+      } else {
+        detailLink.removeAttribute("href")
+        detailLinkRow.hidden = true
+      }
+    }
+
+    setCurrentMark(key)
+    if (!detail.open) detail.showModal()
+    detailClose?.focus()
+
     if (options.hash !== false) setHash(key)
   }
 
+  const closeDetail = (): void => {
+    if (detail?.open) detail.close()
+  }
+
+  const results: EntryPayload[] = []
+  let activeIndex = -1
+
+  const selectResult = (index: number): void => {
+    const options = [...(searchResults?.querySelectorAll<HTMLElement>("[data-result-key]") ?? [])]
+    if (!options.length) {
+      activeIndex = -1
+      searchInput?.removeAttribute("aria-activedescendant")
+      return
+    }
+    activeIndex = Math.max(0, Math.min(index, options.length - 1))
+    options.forEach((option, optionIndex) => {
+      const active = optionIndex === activeIndex
+      option.classList.toggle("is-active", active)
+      option.setAttribute("aria-selected", String(active))
+    })
+    const active = options[activeIndex]
+    if (active?.id && searchInput) searchInput.setAttribute("aria-activedescendant", active.id)
+    active?.scrollIntoView({ block: "nearest" })
+  }
+
+  const openActiveResult = (): void => {
+    const entry = results[activeIndex] ?? results[0]
+    if (!entry) return
+    closeSearch()
+    openDetail(entry.key)
+  }
+
+  const renderResults = (): void => {
+    if (!searchInput || !searchResults) return
+    const query = searchInput.value.trim().toLowerCase()
+    results.length = 0
+    for (const entry of payload.entries) {
+      if (!query) {
+        results.push(entry)
+        continue
+      }
+      const haystack = `${entry.id} ${entry.name} ${entry.ring} ${entry.quadrant} ${text(entry.note)}`.toLowerCase()
+      if (haystack.includes(query)) results.push(entry)
+    }
+
+    searchResults.replaceChildren()
+    for (const entry of results) {
+      const option = document.createElement("li")
+      option.className = "search__result"
+      option.id = `search-result-${entry.key}`
+      option.setAttribute("role", "option")
+      option.setAttribute("aria-selected", "false")
+      option.dataset.resultKey = entry.key
+
+      const id = document.createElement("span")
+      id.className = "search__result-id"
+      id.textContent = `${entry.id}.`
+
+      const name = document.createElement("span")
+      name.className = "search__result-name"
+      name.textContent = entry.name
+
+      const meta = document.createElement("span")
+      meta.className = "search__result-meta"
+      meta.textContent = `${entry.ring} · ${entry.quadrant}`
+
+      option.append(id, name, meta)
+      searchResults.append(option)
+    }
+
+    if (!results.length) {
+      const empty = document.createElement("li")
+      empty.className = "search__empty"
+      empty.textContent = "No matches"
+      searchResults.append(empty)
+    }
+
+    if (searchStatus) {
+      searchStatus.textContent = `${results.length} ${results.length === 1 ? "match" : "matches"}`
+    }
+    selectResult(0)
+  }
+
+  const openSearch = (): void => {
+    if (!searchDialog || !searchInput) return
+    if (detail?.open) closeDetail()
+    if (!searchDialog.open) searchDialog.showModal()
+    searchInput.value = ""
+    searchInput.setAttribute("aria-expanded", "true")
+    renderResults()
+    searchInput.focus()
+  }
+
+  const closeSearch = (): void => {
+    if (searchDialog?.open) searchDialog.close()
+  }
+
   for (const mark of marks) {
-    const key = mark.dataset.key ?? ""
+    const key = mark.dataset.markKey ?? ""
     mark.addEventListener("click", (event) => {
       event.preventDefault()
-      select(key)
-      mark.focus({ preventScroll: true })
+      openDetail(key)
     })
-    mark.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault()
-        select(key)
-      }
-    })
+    mark.addEventListener("mouseenter", () => highlight(key))
+    mark.addEventListener("mouseleave", clearHighlight)
+    mark.addEventListener("focus", () => highlight(key))
+    mark.addEventListener("blur", clearHighlight)
   }
 
-  search?.addEventListener("input", () => {
-    query = search.value.trim().toLowerCase()
-    applyFilters()
-  })
-
-  for (const chip of chips) {
-    chip.addEventListener("click", () => {
-      const ring = chip.dataset.ringFilter ?? ""
-      if (hiddenRings.has(ring)) hiddenRings.delete(ring)
-      else hiddenRings.add(ring)
-      chip.setAttribute("aria-pressed", String(!hiddenRings.has(ring)))
-      applyFilters()
-    })
+  for (const item of items) {
+    const key = item.dataset.entryKey ?? ""
+    item.addEventListener("click", () => openDetail(key))
+    item.addEventListener("mouseenter", () => highlight(key))
+    item.addEventListener("mouseleave", clearHighlight)
+    item.addEventListener("focus", () => highlight(key))
+    item.addEventListener("blur", clearHighlight)
   }
 
-  document.querySelector("[data-index-open]")?.addEventListener("click", () => {
-    indexDialog?.showModal()
+  detailClose?.addEventListener("click", closeDetail)
+  detail?.addEventListener("click", (event) => {
+    if (event.target === detail) closeDetail()
   })
-  document.querySelector("[data-index-close]")?.addEventListener("click", () => {
-    indexDialog?.close()
+  detail?.addEventListener("close", () => {
+    setCurrentMark(null)
+    if (location.hash) setHash(null)
   })
-  indexDialog?.addEventListener("click", (event) => {
-    const item = (event.target as Element | null)?.closest<HTMLButtonElement>("[data-index-key]")
-    if (!item) return
-    const key = item.dataset.indexKey ?? ""
-    indexDialog.close()
-    select(key)
-    document.querySelector<SVGElement>(`[data-key="${key}"]`)?.focus({ preventScroll: true })
+
+  searchInput?.addEventListener("input", renderResults)
+  searchInput?.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown") {
+      event.preventDefault()
+      selectResult(activeIndex + 1)
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault()
+      selectResult(activeIndex - 1)
+    } else if (event.key === "Enter") {
+      event.preventDefault()
+      openActiveResult()
+    }
+  })
+
+  searchResults?.addEventListener("mousemove", (event) => {
+    const option = (event.target as Element | null)?.closest<HTMLElement>("[data-result-key]")
+    if (!option) return
+    const index = [...searchResults.querySelectorAll<HTMLElement>("[data-result-key]")].indexOf(option)
+    if (index !== -1 && index !== activeIndex) selectResult(index)
+  })
+  searchResults?.addEventListener("click", (event) => {
+    const option = (event.target as Element | null)?.closest<HTMLElement>("[data-result-key]")
+    const key = option?.dataset.resultKey
+    if (!key) return
+    closeSearch()
+    openDetail(key)
+  })
+  searchDialog?.addEventListener("click", (event) => {
+    if (event.target === searchDialog) closeSearch()
+  })
+  searchDialog?.addEventListener("close", () => {
+    searchInput?.setAttribute("aria-expanded", "false")
   })
 
   document.addEventListener("keydown", (event) => {
     const target = event.target as HTMLElement | null
-    const typing = target?.tagName === "INPUT" || target?.tagName === "TEXTAREA"
+    const typing =
+      target?.tagName === "INPUT" || target?.tagName === "TEXTAREA" || target?.isContentEditable
 
-    if (event.key === "Escape") {
-      if (search?.value) {
-        search.value = ""
-        query = ""
-        applyFilters()
-        search.blur()
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+      event.preventDefault()
+      if (searchDialog?.open) {
+        searchInput?.focus()
+        searchInput?.select()
         return
       }
-      if (selected) select(null)
+      openSearch()
       return
     }
 
-    if ((event.key === "/" && !typing) || ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k")) {
+    if (event.key === "/" && !typing) {
       event.preventDefault()
-      search?.focus()
-      search?.select()
+      openSearch()
     }
   })
 
   window.addEventListener("hashchange", () => {
     const key = decodeURIComponent(location.hash.slice(1))
-    render(entries.has(key) ? key : null)
+    if (entries.has(key)) openDetail(key, { hash: false })
+    else if (detail?.open) closeDetail()
   })
 
   const initial = decodeURIComponent(location.hash.slice(1))
-  applyFilters()
-  render(entries.has(initial) ? initial : null)
+  if (entries.has(initial)) openDetail(initial, { hash: false })
 }

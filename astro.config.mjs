@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url"
 import { defineConfig } from "astro/config"
 
 // GitHub Pages serves a project repo at https://<user>.github.io/<repo>/.
@@ -9,4 +10,11 @@ export default defineConfig({
   base,
   output: "static",
   build: { inlineStylesheets: "auto" },
+  vite: {
+    resolve: {
+      alias: {
+        "#/": fileURLToPath(new URL("./src/", import.meta.url)),
+      },
+    },
+  },
 })

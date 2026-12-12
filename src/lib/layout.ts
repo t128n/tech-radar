@@ -24,14 +24,6 @@ export interface PlacedDot extends DotSeed {
   angle: number
 }
 
-export interface LabelBox {
-  x: number
-  y: number
-  width: number
-  height: number
-  anchor: "start" | "middle" | "end"
-}
-
 export interface LayoutOptions {
   size?: number
   radius?: number
@@ -43,6 +35,8 @@ export interface LayoutOptions {
   arcPadding?: number
   /** Relaxation passes; more passes, more even spacing. */
   iterations?: number
+  /** Boxes no dot may enter, e.g. ring watermarks. */
+  reserved?: { x: number; y: number; width: number; height: number }[]
 }
 
 const DEFAULTS = {
@@ -51,17 +45,18 @@ const DEFAULTS = {
   dotRadius: 7.5,
   gap: 6,
   bands: [
-    { from: 0.04, to: 0.4 },
-    { from: 0.4, to: 0.66 },
-    { from: 0.66, to: 0.85 },
-    { from: 0.85, to: 0.98 },
+    { from: 0.04, to: 0.46 },
+    { from: 0.46, to: 0.64 },
+    { from: 0.64, to: 0.81 },
+    { from: 0.81, to: 0.98 },
   ],
   arcPadding: 3,
   iterations: 120,
+  reserved: [],
 } satisfies Required<LayoutOptions>
 
 /** Outer edge of each ring as a share of the radar radius. Innermost first. */
-export const RING_EDGES = [0.4, 0.66, 0.85, 0.98] as const
+export const RING_EDGES = [0.46, 0.64, 0.81, 0.98] as const
 
 /** Quadrant arcs, clockwise from the top-right, each 90 degrees wide. */
 export const ARCS: Record<Corner, readonly [number, number]> = {
@@ -124,6 +119,7 @@ export function placeDots(seeds: DotSeed[], options: LayoutOptions = {}): Placed
 
   const dots: PlacedDot[] = []
   const edgeInset = (opts.dotRadius * 2 + opts.gap) / 2
+  const minDistance = opts.dotRadius * 2 + opts.gap
   const lastRing = bands.length - 1
   const limits = (ringIndex: number) => {
     const band = bands[ringIndex] ?? bands[lastRing]!
@@ -132,8 +128,102 @@ export function placeDots(seeds: DotSeed[], options: LayoutOptions = {}): Placed
       max: band.to * opts.radius + (ringIndex === lastRing ? 0 : -edgeInset),
     }
   }
+
+  // A ring slot further out has more arc to work with. Push a crowded cluster
+  // outward until its arc can hold every dot, instead of piling the dots up
+  // near the centre where labels have no room.
+  const slotMin = new Map<string, number>()
+  for (const [slot, list] of seedsBySlot) {
+    const first = list[0]
+    if (!first) continue
+    const { min, max } = limits(first.ringIndex)
+    const [arcStart, arcEnd] = ARCS[first.corner]
+    const pad = Math.min(opts.arcPadding, (arcEnd - arcStart) / 2)
+    const arcRad = ((arcEnd - arcStart - pad * 2) * Math.PI) / 180
+    const fit = (list.length * minDistance) / Math.max(arcRad, 0.001)
+    slotMin.set(slot, clamp(fit, min, max))
+  }
+
+  const clampToBand = (dot: PlacedDot): void => {
+    const { min, max } = limits(dot.ringIndex)
+    const floor = slotMin.get(`${dot.corner}:${dot.ringIndex}`) ?? min
+    const [arcStart, arcEnd] = ARCS[dot.corner]
+    const pad = Math.min(opts.arcPadding, (arcEnd - arcStart) / 2)
+    const dx = dot.x - centre
+    const dy = centre - dot.y
+    const radius = clamp(Math.hypot(dx, dy), floor, max)
+    const angle = clamp(
+      normaliseAngle((Math.atan2(dy, dx) * 180) / Math.PI),
+      arcStart + pad,
+      arcEnd - pad,
+    )
+    const point = position(radius, angle, centre)
+    dot.x = point.x
+    dot.y = point.y
+    dot.radius = radius
+    dot.angle = angle
+  }
+
+  const dotBox = (x: number, y: number) => ({
+    x: x - opts.dotRadius,
+    y: y - opts.dotRadius,
+    width: opts.dotRadius * 2,
+    height: opts.dotRadius * 2,
+  })
+  const intersects = (
+    a: { x: number; y: number; width: number; height: number },
+    b: { x: number; y: number; width: number; height: number },
+  ) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+
+  // Move a dot out of every reserved box with the shortest escape that clears
+  // all of them. Vertical-only escapes can oscillate between two adjacent
+  // watermark boxes, so horizontal escapes are considered too.
+  const pushOutOfReserved = (dot: PlacedDot): boolean => {
+    const touching = opts.reserved.filter((area) => intersects(dotBox(dot.x, dot.y), area))
+    if (touching.length === 0) return false
+
+    const candidates: { x: number; y: number; distance: number }[] = []
+    for (const area of touching) {
+      for (const point of [
+        { x: area.x - opts.dotRadius - 0.5, y: dot.y },
+        { x: area.x + area.width + opts.dotRadius + 0.5, y: dot.y },
+        { x: dot.x, y: area.y - opts.dotRadius - 0.5 },
+        { x: dot.x, y: area.y + area.height + opts.dotRadius + 0.5 },
+      ]) {
+        candidates.push({
+          ...point,
+          distance: Math.hypot(point.x - dot.x, point.y - dot.y),
+        })
+      }
+    }
+
+    const best = candidates
+      .filter(
+        (candidate) =>
+          !opts.reserved.some((area) => intersects(dotBox(candidate.x, candidate.y), area)),
+      )
+      .sort((a, b) => a.distance - b.distance)[0]
+
+    if (best) {
+      dot.x = best.x
+      dot.y = best.y
+      return true
+    }
+
+    const area = touching[0]!
+    const box = dotBox(dot.x, dot.y)
+    const overlapX = Math.min(box.x + box.width, area.x + area.width) - Math.max(box.x, area.x)
+    const overlapY = Math.min(box.y + box.height, area.y + area.height) - Math.max(box.y, area.y)
+    if (overlapX < overlapY) {
+      dot.x += (dot.x < area.x + area.width / 2 ? -1 : 1) * (overlapX + 0.5)
+    } else {
+      dot.y += (dot.y < area.y + area.height / 2 ? -1 : 1) * (overlapY + 0.5)
+    }
+    return true
+  }
+
   const slots = [...seedsBySlot.entries()].sort(([a], [b]) => a.localeCompare(b))
-  for (const [, list] of slots) {
+  for (const [slot, list] of slots) {
     const sorted = [...list].sort((a, b) => a.key.localeCompare(b.key))
     const first = sorted[0]
     if (!first) continue
@@ -150,16 +240,16 @@ export function placeDots(seeds: DotSeed[], options: LayoutOptions = {}): Placed
         (seed.ringIndex % 2 === 0 ? 0 : spacing / 2) +
         (random(`${seed.key}:angle`)() - 0.5) * spacing * 0.55
       const angle = clamp(arcStart + pad + usable * t + stagger, arcStart + pad, arcEnd - pad)
-      const { min, max } = limits(seed.ringIndex)
+      const { max } = limits(seed.ringIndex)
+      const floor = slotMin.get(slot) ?? limits(seed.ringIndex).min
       const jitter = random(seed.key)() * 2 - 1
-      const radius = min + (max - min) / 2 + (jitter * (max - min)) / 3
+      const radius = floor + (max - floor) / 2 + (jitter * (max - floor)) / 3
       const point = position(radius, angle, centre)
       dots.push({ ...seed, x: point.x, y: point.y, radius, angle })
     })
   }
 
   // Push overlapping dots apart, then pull them back inside their band and arc.
-  const minDistance = opts.dotRadius * 2 + opts.gap
   for (let pass = 0; pass < opts.iterations; pass += 1) {
     let moved = false
     for (let i = 0; i < dots.length; i += 1) {
@@ -187,114 +277,26 @@ export function placeDots(seeds: DotSeed[], options: LayoutOptions = {}): Placed
     }
 
     for (const dot of dots) {
-      const { min, max } = limits(dot.ringIndex)
-      const [arcStart, arcEnd] = ARCS[dot.corner]
-      const pad = Math.min(opts.arcPadding, (arcEnd - arcStart) / 2)
-      const dx = dot.x - centre
-      const dy = centre - dot.y
-      const radius = clamp(Math.hypot(dx, dy), min, max)
-      const angle = clamp(
-        normaliseAngle((Math.atan2(dy, dx) * 180) / Math.PI),
-        arcStart + pad,
-        arcEnd - pad,
-      )
-      const point = position(radius, angle, centre)
-      dot.x = point.x
-      dot.y = point.y
-      dot.radius = radius
-      dot.angle = angle
+      if (pushOutOfReserved(dot)) moved = true
+    }
+
+    for (const dot of dots) {
+      clampToBand(dot)
     }
     if (!moved) break
   }
 
-  return dots
-}
-
-const CHAR_WIDTH = 8.2
-const LABEL_HEIGHT = 16
-
-export function estimateLabelWidth(name: string, charWidth = CHAR_WIDTH): number {
-  return Math.max(18, name.length * charWidth)
-}
-
-function overlaps(a: LabelBox, b: { x: number; y: number; width: number; height: number }): boolean {
-  return (
-    a.x < b.x + b.width &&
-    b.x < a.x + a.width &&
-    a.y < b.y + b.height &&
-    b.y < a.y + a.height
-  )
-}
-
-function labelCandidates(
-  dot: PlacedDot,
-  dotRadius: number,
-  width: number,
-  height: number,
-): LabelBox[] {
-  const gap = dotRadius + 4
-  const line = 4 // baseline alignment for the label's cap height
-  const x = dot.x
-  const y = dot.y
-  return [
-    { x: x + gap, y: y - height / 2 + line / 2, width, height, anchor: "start" },
-    { x: x - gap - width, y: y - height / 2 + line / 2, width, height, anchor: "start" },
-    { x: x - width / 2, y: y - gap - height, width, height, anchor: "start" },
-    { x: x - width / 2, y: y + gap + 2, width, height, anchor: "start" },
-    { x: x + gap * 0.8, y: y - gap * 0.8 - height, width, height, anchor: "start" },
-    { x: x + gap * 0.8, y: y + gap * 0.8 + 2, width, height, anchor: "start" },
-    { x: x - gap * 0.8 - width, y: y - gap * 0.8 - height, width, height, anchor: "start" },
-    { x: x - gap * 0.8 - width, y: y + gap * 0.8 + 2, width, height, anchor: "start" },
-  ]
-}
-
-/**
- * Greedy label placement: every dot gets a fixed label box when there is room,
- * otherwise `null` and the label only shows while the dot is active.
- */
-export function placeLabels(
-  dots: PlacedDot[],
-  options: {
-    size?: number
-    dotRadius?: number
-    charWidth?: number
-    labelHeight?: number
-  } = {},
-): Map<string, LabelBox> {
-  const size = options.size ?? DEFAULTS.size
-  const dotRadius = options.dotRadius ?? DEFAULTS.dotRadius
-  const charWidth = options.charWidth ?? CHAR_WIDTH
-  const labelHeight = options.labelHeight ?? LABEL_HEIGHT
-  const placed = new Map<string, LabelBox>()
-  const obstacles = dots.map((dot) => ({
-    x: dot.x - dotRadius - 1,
-    y: dot.y - dotRadius - 1,
-    width: dotRadius * 2 + 2,
-    height: dotRadius * 2 + 2,
-  }))
-  const ordered = [...dots].sort((a, b) => {
-    // Outer rings first: they sit in emptier space.
-    if (a.ringIndex !== b.ringIndex) return b.ringIndex - a.ringIndex
-    return a.key.localeCompare(b.key)
-  })
-
-  for (const dot of ordered) {
-    const width = estimateLabelWidth(dot.name, charWidth)
-    const candidate = labelCandidates(dot, dotRadius, width, labelHeight).find((box) => {
-      if (box.x < 6 || box.y < 6 || box.x + box.width > size - 6 || box.y + box.height > size - 6) {
-        return false
-      }
-      return !obstacles.some((obstacle) => overlaps(box, obstacle))
-    })
-    if (candidate) {
-      placed.set(dot.key, candidate)
-      obstacles.push(candidate)
+  // Reserved areas are non-negotiable: a late push may sit a dot outside its
+  // band, so re-clamp first and resolve reserved overlaps again. The last
+  // action is the push, which keeps watermarks and blips apart.
+  for (let pass = 0; pass < 16; pass += 1) {
+    for (const dot of dots) clampToBand(dot)
+    let pushed = false
+    for (const dot of dots) {
+      if (pushOutOfReserved(dot)) pushed = true
     }
+    if (!pushed) break
   }
 
-  if (placed.size < dots.length) {
-    // Labels without room show on hover instead; kept silent on purpose.
-  }
-
-  return placed
+  return dots
 }
