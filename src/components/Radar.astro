@@ -1,0 +1,146 @@
+---
+import type { RadarConfig } from "../lib/radar-data"
+import { slug } from "../lib/radar-data"
+import { placeDots, placeLabels, RING_EDGES, type Corner, type DotSeed } from "../lib/layout"
+
+interface Props {
+  radar: RadarConfig
+}
+
+const { radar } = Astro.props
+
+const SIZE = 800
+const CENTRE = SIZE / 2
+const RADIUS = 340
+const DOT_RADIUS = 8
+const OUTER = RING_EDGES[RING_EDGES.length - 1]! * RADIUS
+
+const ringIndex = new Map(radar.rings.map((ring, index) => [ring.id, index]))
+const quadrantById = new Map(radar.quadrants.map((quadrant) => [quadrant.id, quadrant]))
+const quadrantByCorner = new Map(radar.quadrants.map((quadrant) => [quadrant.corner, quadrant]))
+
+const seeds: DotSeed[] = radar.entries.map((entry) => ({
+  key: slug(entry.name),
+  name: entry.name,
+  ringIndex: ringIndex.get(entry.ring) ?? 0,
+  corner: (quadrantById.get(entry.quadrant)?.corner ?? "tl") as Corner,
+}))
+
+const dots = placeDots(seeds, { size: SIZE, radius: RADIUS, dotRadius: DOT_RADIUS })
+const labels = placeLabels(dots, { size: SIZE, dotRadius: DOT_RADIUS })
+const entryByKey = new Map(radar.entries.map((entry) => [slug(entry.name), entry]))
+
+const bandEdge = (ring: number) => (RING_EDGES[ring] ?? RING_EDGES[0]) * RADIUS
+const bandStart = (ring: number) => (ring === 0 ? 0.04 * RADIUS : bandEdge(ring - 1))
+const ringLabelY = (ring: number) => CENTRE - (bandStart(ring) + bandEdge(ring)) / 2
+
+const labelRadius = OUTER + 60
+const diagonal = labelRadius / Math.SQRT2
+const cornerLabel = {
+  tl: { x: CENTRE - diagonal, y: CENTRE - diagonal + 4, anchor: "middle" },
+  tr: { x: CENTRE + diagonal, y: CENTRE - diagonal + 4, anchor: "middle" },
+  br: { x: CENTRE + diagonal, y: CENTRE + diagonal + 4, anchor: "middle" },
+  bl: { x: CENTRE - diagonal, y: CENTRE + diagonal + 4, anchor: "middle" },
+} as const
+
+const payload = radar.entries.map((entry) => ({
+  key: slug(entry.name),
+  name: entry.name,
+  quadrant: quadrantById.get(entry.quadrant)?.label ?? entry.quadrant,
+  quadrantId: entry.quadrant,
+  ring: radar.rings[ringIndex.get(entry.ring) ?? 0]?.label ?? entry.ring,
+  ringId: entry.ring,
+  url: entry.url ?? null,
+  note: entry.note ?? null,
+  since: entry.since ?? null,
+  moved: entry.moved ?? null,
+}))
+
+const data = JSON.stringify({ edition: radar.edition, entries: payload }).replace(
+  /</g,
+  "\\u003c",
+)
+---
+
+<svg
+  class="radar"
+  viewBox={`0 0 ${SIZE} ${SIZE}`}
+  preserveAspectRatio="xMidYMid meet"
+  role="group"
+  aria-label={`${radar.title} ${radar.edition}: ${radar.entries.length} entries in ${radar.quadrants.length} quadrants and ${radar.rings.length} rings`}
+>
+  <g class="radar__grid" aria-hidden="true">
+    {radar.rings.map((ring, index) => (
+      <circle class="radar__band" cx={CENTRE} cy={CENTRE} r={bandEdge(index)} data-ring={ring.id} />
+    ))}
+    <circle class="radar__edge" cx={CENTRE} cy={CENTRE} r={OUTER} />
+    <line class="radar__axis" x1={CENTRE} y1={CENTRE - OUTER} x2={CENTRE} y2={CENTRE + OUTER} />
+    <line class="radar__axis" x1={CENTRE - OUTER} y1={CENTRE} x2={CENTRE + OUTER} y2={CENTRE} />
+    <circle class="radar__core" cx={CENTRE} cy={CENTRE} r={3.5} />
+  </g>
+
+  <g class="radar__ring-labels" aria-hidden="true">
+    {radar.rings.map((ring, index) => (
+      <text class="ring-label" data-ring={ring.id} x={CENTRE} y={ringLabelY(index)}>
+        {ring.label.toUpperCase()}
+      </text>
+    ))}
+  </g>
+
+  <g class="radar__quadrant-labels" aria-hidden="true">
+    {radar.quadrants.map((quadrant) => {
+      const spot = cornerLabel[quadrant.corner]
+      return (
+        <text class="quadrant-label" x={spot.x} y={spot.y} text-anchor={spot.anchor}>
+          {quadrant.label}
+        </text>
+      )
+    })}
+  </g>
+
+  <g class="radar__marks">
+    {dots.map((dot) => {
+      const entry = entryByKey.get(dot.key)
+      const label = labels.get(dot.key)
+      const ring = radar.rings[dot.ringIndex]
+      if (!entry || !ring) return null
+      const leftSide = dot.x < CENTRE
+      const floatingX = leftSide ? dot.x - DOT_RADIUS - 6 : dot.x + DOT_RADIUS + 6
+      const labelX = label ? label.x : floatingX
+      const labelY = label ? label.y + 12 : dot.y + 5
+      return (
+        <a
+          class="mark"
+          href={entry.url ?? `#${dot.key}`}
+          data-key={dot.key}
+          data-ring={ring.id}
+          data-quadrant={entry.quadrant}
+          aria-label={`${entry.name}, ${ring.label}, ${quadrantByCorner.get(dot.corner)?.label ?? entry.quadrant}`}
+        >
+          <circle class="mark__hit" cx={dot.x} cy={dot.y} r={18} />
+          <circle class="mark__core" cx={dot.x} cy={dot.y} r={DOT_RADIUS} />
+          {entry.moved ? (
+            <path
+              class={`mark__moved mark__moved--${entry.moved}`}
+              d={
+                entry.moved === "up"
+                  ? `M ${dot.x - 4} ${dot.y - DOT_RADIUS - 4} L ${dot.x + 4} ${dot.y - DOT_RADIUS - 4} L ${dot.x} ${dot.y - DOT_RADIUS - 11} Z`
+                  : `M ${dot.x - 4} ${dot.y + DOT_RADIUS + 4} L ${dot.x + 4} ${dot.y + DOT_RADIUS + 4} L ${dot.x} ${dot.y + DOT_RADIUS + 11} Z`
+              }
+            />
+          ) : null}
+          <text
+            class={`mark__label${label ? "" : " mark__label--floating"}`}
+            x={labelX}
+            y={labelY}
+            text-anchor={label ? "start" : leftSide ? "end" : "start"}
+          >
+            {entry.name}
+          </text>
+        </a>
+      )
+    })}
+  </g>
+</svg>
+
+<script type="application/json" id="radar-data" set:html={data} />
