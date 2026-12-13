@@ -58,6 +58,17 @@ An entry has these fields:
 
 The page calls `validateRadar` while building, so a broken entry fails the build instead of shipping.
 
+## Propose a change (GitOps)
+
+Radar state lives in `src/data/` on `main`. Change it by proposal, not by direct edit:
+
+1. Open a "Radar change" issue: action (add/move/update/remove), name, quadrant/ring as applicable, URL, note, and rationale. The rationale is the decision record.
+2. A maintainer adds the `radar-approved` label. `.github/workflows/radar-pr.yml` reconciles the issue into a PR on branch `radar/<issue>` — pure logic in `src/lib/radar-intent.ts`, I/O in `.github/scripts/apply.ts`. Invalid requests get an error comment, no PR.
+3. The workflow runs `bun run test` + `bun run build` before pushing (PRs made with `GITHUB_TOKEN` don't trigger `ci.yml`, so validation happens in-job). Review and merge the PR; merging closes the issue and the deploy workflow publishes.
+4. Editing the issue afterwards regenerates the PR from `main`. Once merged, re-runs are no-ops.
+
+`add` sets `change: "new"` and `since` to the current edition; `move` derives `change: "up"/"down"` from ring order (preserving `"new"` within the same edition).
+
 ## Numbering and placement
 
 Ids follow quadrant reading order (top-left, top-right, bottom-left, bottom-right), then ring (Adopt, Trial, Assess, Hold), then name. Blips are circles; `change` swaps in an up triangle for moved in, a down triangle for moved out and a diamond for new.
