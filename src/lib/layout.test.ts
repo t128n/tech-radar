@@ -108,6 +108,34 @@ describe("placeDots", () => {
     }
   })
 
+  it("spreads a crowded single slot over the full ring band", () => {
+    const crowded: DotSeed[] = Array.from({ length: 14 }, (_, index) => ({
+      key: `entry-${index}`,
+      name: `Entry ${index}`,
+      ringIndex: 0,
+      corner: "br" as const,
+    }))
+    const dotRadius = 8.5
+    const gap = 9
+    const dots = placeDots(crowded, {
+      size: 720,
+      radius: 310,
+      dotRadius,
+      gap,
+      arcPadding: 11,
+    })
+
+    for (let i = 0; i < dots.length; i += 1) {
+      for (let j = i + 1; j < dots.length; j += 1) {
+        const a = dots[i]!
+        const b = dots[j]!
+        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(dotRadius * 2 + gap - 0.5)
+      }
+    }
+    const radii = dots.map((dot) => Math.round(dot.radius))
+    expect(new Set(radii).size).toBeGreaterThan(5)
+  })
+
   it("keeps dots out of reserved boxes", () => {
     const crowded: DotSeed[] = []
     for (let index = 0; index < 12; index += 1) {
