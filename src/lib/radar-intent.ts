@@ -86,6 +86,9 @@ function locateFile(text: string): LocatedFile {
   return { text, source, quadrant, array: found, entries }
 }
 
+/** Quadrant id stamped by a quadrant file's `entriesFor(...)` call. */
+export const quadrantOfFile = (text: string): string => locateFile(text).quadrant
+
 /** Parse every quadrant file (`Record<quadrantId, fileText>`) into entries. */
 export function readState(files: Record<string, string>): ParsedEntry[] {
   return Object.values(files).flatMap((text) => locateFile(text).entries.map((e) => e.entry))

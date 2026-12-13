@@ -3,19 +3,22 @@
  * Pure decisions live in src/lib/radar-intent.ts. This file only does I/O.
  * Usage: bun .github/scripts/apply.ts [event.json] [outDir]
  */
-import { mkdirSync, readFileSync, writeFileSync, appendFileSync } from "node:fs"
+import { mkdirSync, readFileSync, readdirSync, writeFileSync, appendFileSync } from "node:fs"
 import { join } from "node:path"
 import process from "node:process"
-import { applyIntent, parseIssue, readState } from "../../src/lib/radar-intent.ts"
+import { applyIntent, parseIssue, quadrantOfFile, readState } from "../../src/lib/radar-intent.ts"
 import { rings } from "../../src/data/rings.ts"
 import { quadrants } from "../../src/data/quadrants.ts"
 import { meta } from "../../src/data/meta.ts"
 
-const PATHS: Record<string, string> = {
-  languages: "src/data/entries/languages.ts",
-  frameworks: "src/data/entries/frameworks.ts",
-  infrastructure: "src/data/entries/infrastructure.ts",
-  tooling: "src/data/entries/tooling.ts",
+const ENTRIES_DIR = "src/data/entries"
+
+/** Discover quadrant files: every entries/*.ts except define.ts, keyed by its entriesFor quadrant. */
+const PATHS: Record<string, string> = {}
+for (const name of readdirSync(ENTRIES_DIR).sort()) {
+  if (!name.endsWith(".ts") || name === "define.ts") continue
+  const path = join(ENTRIES_DIR, name)
+  PATHS[quadrantOfFile(readFileSync(path, "utf8"))] = path
 }
 
 const eventPath = process.argv[2] ?? process.env.GITHUB_EVENT_PATH ?? ""

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { applyIntent, parseIssue, readState, type RadarIntent } from "#/lib/radar-intent"
+import { applyIntent, parseIssue, quadrantOfFile, readState, type RadarIntent } from "#/lib/radar-intent"
 
 const RINGS = ["adopt", "trial", "assess", "hold"]
 const QUADS = ["languages", "tooling"]
@@ -52,6 +52,13 @@ describe("readState", () => {
       "languages/Go:adopt:-",
       "languages/Blood:assess:new",
     ])
+  })
+})
+
+describe("quadrantOfFile", () => {
+  it("reads the stamped quadrant, even for an empty entries file", () => {
+    expect(quadrantOfFile(files().tooling!)).toBe("tooling")
+    expect(quadrantOfFile(files().languages!)).toBe("languages")
   })
 })
 

@@ -84,7 +84,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$BRANCH_NAME"
-          git add src/data/entries/languages.ts src/data/entries/frameworks.ts src/data/entries/infrastructure.ts src/data/entries/tooling.ts
+          git add src/data/entries/
           git commit -m "$PR_TITLE"
           git push --force-with-lease origin "$BRANCH_NAME"
           if gh pr view "$BRANCH_NAME" >/dev/null 2>&1; then
