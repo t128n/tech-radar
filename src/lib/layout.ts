@@ -129,24 +129,9 @@ export function placeDots(seeds: DotSeed[], options: LayoutOptions = {}): Placed
     }
   }
 
-  // A ring slot further out has more arc to work with. Push a crowded cluster
-  // outward until its arc can hold every dot, instead of piling the dots up
-  // near the centre where labels have no room.
-  const slotMin = new Map<string, number>()
-  for (const [slot, list] of seedsBySlot) {
-    const first = list[0]
-    if (!first) continue
-    const { min, max } = limits(first.ringIndex)
-    const [arcStart, arcEnd] = ARCS[first.corner]
-    const pad = Math.min(opts.arcPadding, (arcEnd - arcStart) / 2)
-    const arcRad = ((arcEnd - arcStart - pad * 2) * Math.PI) / 180
-    const fit = (list.length * minDistance) / Math.max(arcRad, 0.001)
-    slotMin.set(slot, clamp(fit, min, max))
-  }
-
   const clampToBand = (dot: PlacedDot): void => {
     const { min, max } = limits(dot.ringIndex)
-    const floor = slotMin.get(`${dot.corner}:${dot.ringIndex}`) ?? min
+    const floor = min
     const [arcStart, arcEnd] = ARCS[dot.corner]
     const pad = Math.min(opts.arcPadding, (arcEnd - arcStart) / 2)
     const dx = dot.x - centre
@@ -222,31 +207,69 @@ export function placeDots(seeds: DotSeed[], options: LayoutOptions = {}): Placed
     return true
   }
 
+  // Seed each dot at the candidate point in its ring sector that is
+  // farthest from every dot placed so far. A crowded slot therefore spreads
+  // over the whole 2D band (several radial rows) instead of collapsing onto
+  // a single arc, which cannot hold the dots when the slot is dense. The
+  // relaxation below then polishes any remaining overlaps.
   const slots = [...seedsBySlot.entries()].sort(([a], [b]) => a.localeCompare(b))
-  for (const [slot, list] of slots) {
+  for (const [, list] of slots) {
     const sorted = [...list].sort((a, b) => a.key.localeCompare(b.key))
     const first = sorted[0]
     if (!first) continue
     const [arcStart, arcEnd] = ARCS[first.corner]
     const pad = Math.min(opts.arcPadding, (arcEnd - arcStart) / 2)
     const usable = arcEnd - arcStart - pad * 2
-    const count = sorted.length
+    const usableRad = (usable * Math.PI) / 180
+    const { min: rMin, max: rMax } = limits(first.ringIndex)
+    const step = Math.max(minDistance / 3, 1)
 
-    sorted.forEach((seed, index) => {
-      const t = count === 1 ? 0.5 : index / (count - 1)
-      const spacing = count > 1 ? usable / (count - 1) : 0
-      // Stagger and jitter the angle so rings do not line up as spokes.
-      const stagger =
-        (seed.ringIndex % 2 === 0 ? 0 : spacing / 2) +
-        (random(`${seed.key}:angle`)() - 0.5) * spacing * 0.55
-      const angle = clamp(arcStart + pad + usable * t + stagger, arcStart + pad, arcEnd - pad)
-      const { max } = limits(seed.ringIndex)
-      const floor = slotMin.get(slot) ?? limits(seed.ringIndex).min
-      const jitter = random(seed.key)() * 2 - 1
-      const radius = floor + (max - floor) / 2 + (jitter * (max - floor)) / 3
-      const point = position(radius, angle, centre)
-      dots.push({ ...seed, x: point.x, y: point.y, radius, angle })
-    })
+    const midAngle = (arcStart + arcEnd) / 2
+    const midPoint = position((rMin + rMax) / 2, midAngle, centre)
+
+    for (const seed of sorted) {
+      const rand = random(seed.key)
+      const rOffset = (rand() - 0.5) * step
+      const aOffset = (rand() - 0.5) * 4
+      let best: { radius: number; angle: number; score: number } | null = null
+
+      const rowCount = Math.max(1, Math.round((rMax - rMin) / step))
+      for (let row = 0; row <= rowCount; row += 1) {
+        const rowRadius =
+          rowCount === 0 ? (rMin + rMax) / 2 : rMin + ((rMax - rMin) * row) / rowCount
+        const radius = clamp(rowRadius + rOffset, rMin, rMax)
+        const colCount = Math.max(2, Math.floor((usableRad * radius) / step))
+        for (let col = 0; col < colCount; col += 1) {
+          const angle = clamp(
+            arcStart + pad + (usable * (col + 0.5)) / colCount + aOffset,
+            arcStart + pad,
+            arcEnd - pad,
+          )
+          const point = position(radius, angle, centre)
+          if (opts.reserved.some((area) => intersects(dotBox(point.x, point.y), area))) {
+            continue
+          }
+          let nearest = Infinity
+          for (const dot of dots) {
+            const d = Math.hypot(point.x - dot.x, point.y - dot.y)
+            if (d < nearest) nearest = d
+          }
+          // Cap the nearest distance so sparse slots settle near the middle
+          // of the sector instead of hugging its edges; a small deterministic
+          // jitter keeps ties from lining up on a grid.
+          const toMid = Math.hypot(point.x - midPoint.x, point.y - midPoint.y)
+          const score =
+            Math.min(nearest, minDistance * 2) -
+            toMid * 0.02 +
+            random(`${seed.key}:${row}:${col}`)() * step * 0.25
+          if (!best || score > best.score) best = { radius, angle, score }
+        }
+      }
+
+      const chosen = best ?? { radius: (rMin + rMax) / 2, angle: (arcStart + arcEnd) / 2 }
+      const point = position(chosen.radius, chosen.angle, centre)
+      dots.push({ ...seed, x: point.x, y: point.y, radius: chosen.radius, angle: chosen.angle })
+    }
   }
 
   // Push overlapping dots apart, then pull them back inside their band and arc.
