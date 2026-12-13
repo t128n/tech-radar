@@ -32,4 +32,5 @@ export const tooling = entriesFor("tooling", [
   { name: "Bellhop", ring: "assess", url: "https://blhp.app" },
   { name: "GoCut", ring: "trial", url: "https://gocut.egoist.dev/" },
   { name: "Lucas Skills", ring: "trial", url: "https://github.com/lucasmeijer/lucas-skills", note: "Lucas Meijer's agent skills and prompts: lplan for aligned planning, narrated-video for demo walkthroughs, and a simplify pass.", change: "new", since: "2026.12" },
+  { name: "Workflow Permission Probe", ring: "trial", url: "https://example.com/workflow-permission-probe", note: "Disposable probe entry to verify GITHUB_TOKEN can create pull requests. Do not merge.", change: "new", since: "2026.12" },
 ])
