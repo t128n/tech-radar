@@ -9,4 +9,5 @@ export const frameworks = entriesFor("frameworks", [
   { name: "Rich Input", ring: "trial", url: "https://rich-input.netlify.app/" },
   { name: "Vite", ring: "adopt", url: "https://vite.dev" },
   { name: "knobs", ring: "assess", url: "https://github.com/anomalyco/knobs" },
+  { name: "Starlight", ring: "adopt", url: "https://starlight.astro.build/" },
 ])
