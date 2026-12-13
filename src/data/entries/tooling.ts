@@ -31,4 +31,5 @@ export const tooling = entriesFor("tooling", [
   { name: "isocast", ring: "assess", url: "https://github.com/anomalyco/isocast" },
   { name: "Bellhop", ring: "assess", url: "https://blhp.app" },
   { name: "GoCut", ring: "trial", url: "https://gocut.egoist.dev/" },
+  { name: "Lucas Skills", ring: "trial", url: "https://github.com/lucasmeijer/lucas-skills", note: "Lucas Meijer's agent skills and prompts: lplan for aligned planning, narrated-video for demo walkthroughs, and a simplify pass.", change: "new", since: "2026.12" },
 ])
