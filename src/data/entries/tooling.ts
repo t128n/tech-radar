@@ -29,4 +29,5 @@ export const tooling = entriesFor("tooling", [
   { name: "webreel", ring: "adopt", url: "https://github.com/t128n/webreel" },
   { name: "Zed", ring: "adopt", url: "https://zed.dev" },
   { name: "isocast", ring: "assess", url: "https://github.com/anomalyco/isocast" },
+  { name: "Bellhop", ring: "assess", url: "https://blhp.app" },
 ])
