@@ -9,13 +9,14 @@ export interface ParsedEntry {
   note?: string
   change?: string
   since?: string
+  issue?: number
 }
 
 export type RadarIntent =
-  | { kind: "add"; name: string; quadrant: string; ring: string; url?: string; note?: string; rationale: string }
-  | { kind: "move"; name: string; quadrant: string; fromRing: string; toRing: string; direction: "up" | "down"; rationale: string }
-  | { kind: "remove"; name: string; quadrant: string; fromRing: string; rationale: string }
-  | { kind: "update"; name: string; quadrant: string; fromRing: string; url?: string; note?: string; rationale: string }
+  | { kind: "add"; name: string; quadrant: string; ring: string; url?: string; note?: string; rationale: string; issue: number }
+  | { kind: "move"; name: string; quadrant: string; fromRing: string; toRing: string; direction: "up" | "down"; rationale: string; issue: number }
+  | { kind: "remove"; name: string; quadrant: string; fromRing: string; rationale: string; issue: number }
+  | { kind: "update"; name: string; quadrant: string; fromRing: string; url?: string; note?: string; rationale: string; issue: number }
 
 export type ParseResult = { intent: RadarIntent } | { errors: string[] }
 
@@ -46,6 +47,9 @@ const isHttp = (url: string): boolean => {
 
 const literal = (node: ts.Node | undefined): string | undefined =>
   node !== undefined && ts.isStringLiteralLike(node) ? node.text : undefined
+
+const numeric = (node: ts.Node | undefined): number | undefined =>
+  node !== undefined && ts.isNumericLiteral(node) ? Number(node.text) : undefined
 
 function locateFile(text: string): LocatedFile {
   const source = ts.createSourceFile("entries.ts", text, ts.ScriptTarget.Latest, true)
@@ -80,6 +84,7 @@ function locateFile(text: string): LocatedFile {
         note: literal(props.get("note")),
         change: literal(props.get("change")),
         since: literal(props.get("since")),
+        issue: numeric(props.get("issue")),
       },
     }
   })
@@ -109,7 +114,7 @@ const sections = (body: string): Map<string, string> => {
 const firstLine = (v: string | undefined): string => (v ?? "").split("\n")[0]!.trim()
 
 /** Parse a GitHub issue-form body into a typed intent, validated against current state. */
-export function parseIssue(body: string, state: ParsedEntry[], rings: readonly string[], quadrants: readonly string[]): ParseResult {
+export function parseIssue(body: string, state: ParsedEntry[], rings: readonly string[], quadrants: readonly string[], issueNumber: number): ParseResult {
   const s = sections(body)
   const errors: string[] = []
   const action = firstLine(s.get("action")).toLowerCase()
@@ -146,38 +151,42 @@ export function parseIssue(body: string, state: ParsedEntry[], rings: readonly s
     else if ((url === undefined || url === existing.url) && (note === undefined || note === existing.note)) errors.push("Nothing changes: provided values already match.")
   }
   if (errors.length > 0 || existing === undefined && action !== "add") return { errors: errors.length > 0 ? errors : ["Invalid intent."] }
-  if (action === "add") return { intent: { kind: "add", name, quadrant, ring, url, note, rationale } }
+  if (action === "add") return { intent: { kind: "add", name, quadrant, ring, url, note, rationale, issue: issueNumber } }
   if (action === "move") {
     const from = rings.indexOf(existing!.ring)
     const to = rings.indexOf(ring)
-    return { intent: { kind: "move", name: existing!.name, quadrant: existing!.quadrant, fromRing: existing!.ring, toRing: ring, direction: to < from ? "up" : "down", rationale } }
+    return { intent: { kind: "move", name: existing!.name, quadrant: existing!.quadrant, fromRing: existing!.ring, toRing: ring, direction: to < from ? "up" : "down", rationale, issue: issueNumber } }
   }
-  if (action === "remove") return { intent: { kind: "remove", name: existing!.name, quadrant: existing!.quadrant, fromRing: existing!.ring, rationale } }
-  return { intent: { kind: "update", name: existing!.name, quadrant: existing!.quadrant, fromRing: existing!.ring, url, note, rationale } }
+  if (action === "remove") return { intent: { kind: "remove", name: existing!.name, quadrant: existing!.quadrant, fromRing: existing!.ring, rationale, issue: issueNumber } }
+  return { intent: { kind: "update", name: existing!.name, quadrant: existing!.quadrant, fromRing: existing!.ring, url, note, rationale, issue: issueNumber } }
 }
 
 interface Edit { start: number; end: number; text: string }
 
 const applyEdits = (text: string, edits: Edit[]): string =>
-  edits.sort((a, b) => b.start - a.start).reduce((acc, e) => acc.slice(0, e.start) + e.text + acc.slice(e.end), text)
+  edits
+    .map((e, i) => ({ ...e, i }))
+    .sort((a, b) => b.start - a.start || b.i - a.i)
+    .reduce((acc, e) => acc.slice(0, e.start) + e.text + acc.slice(e.end), text)
 
 const propNode = (obj: ts.ObjectLiteralExpression, source: ts.SourceFile, name: string): ts.PropertyAssignment | undefined =>
   obj.properties.find((p): p is ts.PropertyAssignment => ts.isPropertyAssignment(p) && p.name.getText(source) === name)
 
-function setProp(edits: Edit[], file: LocatedFile, obj: ts.ObjectLiteralExpression, name: string, value: string, after: string[]): void {
+function setProp(edits: Edit[], file: LocatedFile, obj: ts.ObjectLiteralExpression, name: string, value: string, after: string[], raw = false): void {
+  const format = (v: string): string => (raw ? v : JSON.stringify(v))
   const existing = propNode(obj, file.source, name)
   if (existing !== undefined) {
-    edits.push({ start: existing.initializer.getStart(file.source), end: existing.initializer.getEnd(), text: JSON.stringify(value) })
+    edits.push({ start: existing.initializer.getStart(file.source), end: existing.initializer.getEnd(), text: format(value) })
     return
   }
   const anchor = after.map((a) => propNode(obj, file.source, a)).find((p) => p !== undefined) ?? propNode(obj, file.source, "name")
-  const insert = `${name}: ${JSON.stringify(value)}`
+  const insert = `${name}: ${format(value)}`
   if (anchor !== undefined) edits.push({ start: anchor.getEnd(), end: anchor.getEnd(), text: `, ${insert}` })
   else edits.push({ start: obj.getEnd() - 1, end: obj.getEnd() - 1, text: obj.properties.length > 0 ? `, ${insert} ` : `${insert}` })
 }
 
-const formatEntry = (e: { name: string; ring: string; url?: string; note?: string; change: string; since: string }): string =>
-  `{ ${[`name: ${JSON.stringify(e.name)}`, `ring: ${JSON.stringify(e.ring)}`, ...(e.url ? [`url: ${JSON.stringify(e.url)}`] : []), ...(e.note ? [`note: ${JSON.stringify(e.note)}`] : []), `change: ${JSON.stringify(e.change)}`, `since: ${JSON.stringify(e.since)}`].join(", ")} }`
+const formatEntry = (e: { name: string; ring: string; url?: string; note?: string; change: string; since: string; issue: number }): string =>
+  `{ ${[`name: ${JSON.stringify(e.name)}`, `ring: ${JSON.stringify(e.ring)}`, ...(e.url ? [`url: ${JSON.stringify(e.url)}`] : []), ...(e.note ? [`note: ${JSON.stringify(e.note)}`] : []), `change: ${JSON.stringify(e.change)}`, `since: ${JSON.stringify(e.since)}`, `issue: ${e.issue}`].join(", ")} }`
 
 /** Apply intent to quadrant file texts. Returns only changed files (`quadrant -> newText`). */
 export function applyIntent(files: Record<string, string>, intent: RadarIntent, edition: string): Record<string, string> {
@@ -186,7 +195,7 @@ export function applyIntent(files: Record<string, string>, intent: RadarIntent, 
     const text = files[intent.quadrant]
     if (text === undefined) throw new Error(`unknown quadrant ${intent.quadrant}`)
     const file = locateFile(text)
-    const body = formatEntry({ name: intent.name, ring: intent.ring, url: intent.url, note: intent.note, change: "new", since: edition })
+    const body = formatEntry({ name: intent.name, ring: intent.ring, url: intent.url, note: intent.note, change: "new", since: edition, issue: intent.issue })
     const edits: Edit[] = []
     const last = file.array.elements[file.array.elements.length - 1]
     if (last === undefined) {
@@ -222,9 +231,11 @@ export function applyIntent(files: Record<string, string>, intent: RadarIntent, 
   } else if (intent.kind === "move") {
     setProp(edits, file, target.obj, "ring", intent.toRing, ["name"])
     if (target.entry.change !== "new") setProp(edits, file, target.obj, "change", intent.direction, ["note", "url", "ring"])
+    setProp(edits, file, target.obj, "issue", String(intent.issue), ["since", "change", "note", "url", "ring"], true)
   } else {
     if (intent.url !== undefined) setProp(edits, file, target.obj, "url", intent.url, ["ring", "name"])
     if (intent.note !== undefined) setProp(edits, file, target.obj, "note", intent.note, ["url", "ring", "name"])
+    setProp(edits, file, target.obj, "issue", String(intent.issue), ["since", "change", "note", "url", "ring"], true)
   }
   changed[intent.quadrant] = applyEdits(text, edits)
   return changed

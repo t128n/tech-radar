@@ -31,7 +31,7 @@ const files = (): Record<string, string> => ({
 const body = (f: Record<string, string>): string =>
   Object.entries(f).map(([k, v]) => `### ${k}\n${v}`).join("\n\n")
 
-const parse = (f: Record<string, string>) => parseIssue(body(f), readState(files()), RINGS, QUADS)
+const parse = (f: Record<string, string>) => parseIssue(body(f), readState(files()), RINGS, QUADS, 42)
 
 const intent = (f: Record<string, string>): RadarIntent => {
   const r = parse(f)
@@ -64,7 +64,10 @@ describe("quadrantOfFile", () => {
 
 describe("parseIssue", () => {
   it("add: parses all fields", () => {
-    expect(intent({ Action: "add", Name: "Zig", Quadrant: "languages", Ring: "assess", URL: "https://ziglang.org", Note: "Fun.", Rationale: "Worth a look." })).toMatchObject({ kind: "add", name: "Zig", quadrant: "languages", ring: "assess" })
+    expect(intent({ Action: "add", Name: "Zig", Quadrant: "languages", Ring: "assess", URL: "https://ziglang.org", Note: "Fun.", Rationale: "Worth a look." })).toMatchObject({ kind: "add", name: "Zig", quadrant: "languages", ring: "assess", issue: 42 })
+  })
+  it("parses regardless of field order (URL first, as in the form)", () => {
+    expect(intent({ URL: "https://ziglang.org", Action: "add", Name: "Zig", Quadrant: "languages", Ring: "trial", Rationale: "x" })).toMatchObject({ kind: "add", name: "Zig", url: "https://ziglang.org" })
   })
   it("add: rejects duplicate slug", () => {
     expect(errors({ Action: "add", Name: "Go!", Quadrant: "tooling", Ring: "trial", Rationale: "x" }).join()).toContain("already exists")
@@ -93,25 +96,26 @@ describe("parseIssue", () => {
 describe("applyIntent", () => {
   it("add: appends one-liner with change=new, since=edition", () => {
     const out = applyIntent(files(), intent({ Action: "add", Name: "Zig", Quadrant: "languages", Ring: "assess", URL: "https://ziglang.org", Note: "Fun.", Rationale: "x" }), "2027.01")
-    expect(out.languages).toContain(`{ name: "Zig", ring: "assess", url: "https://ziglang.org", note: "Fun.", change: "new", since: "2027.01" }`)
+    expect(out.languages).toContain(`{ name: "Zig", ring: "assess", url: "https://ziglang.org", note: "Fun.", change: "new", since: "2027.01", issue: 42 }`)
     expect(readState({ languages: out.languages! }).at(-1)?.name).toBe("Zig")
   })
   it("add: expands empty array", () => {
-    const out = applyIntent(files(), { kind: "add", name: "mise", quadrant: "tooling", ring: "adopt", rationale: "x" }, "2027.01")
-    expect(out.tooling).toContain(`entriesFor("tooling", [\n  { name: "mise", ring: "adopt", change: "new", since: "2027.01" },\n])`)
+    const out = applyIntent(files(), { kind: "add", name: "mise", quadrant: "tooling", ring: "adopt", rationale: "x", issue: 7 }, "2027.01")
+    expect(out.tooling).toContain(`entriesFor("tooling", [\n  { name: "mise", ring: "adopt", change: "new", since: "2027.01", issue: 7 },\n])`)
   })
   it("move up: rewrites ring, preserves change=new", () => {
     const out = applyIntent(files(), intent({ Action: "move", Name: "Blood", Ring: "trial", Rationale: "x" }), "2027.01")
     const blood = readState({ languages: out.languages! }).find((e) => e.name === "Blood")!
     expect(blood).toMatchObject({ ring: "trial", change: "new" })
   })
-  it("move down existing: inserts change=down after ring", () => {
+  it("move down existing: inserts change=down after ring, stamps issue unquoted", () => {
     const out = applyIntent(files(), intent({ Action: "move", Name: "Go", Ring: "trial", Rationale: "x" }), "2027.01")
-    expect(out.languages).toContain(`{ name: "Go", ring: "trial", url: "https://go.dev", change: "down" }`)
+    expect(out.languages).toContain(`{ name: "Go", ring: "trial", url: "https://go.dev", change: "down", issue: 42 }`)
+    expect(readState({ languages: out.languages! }).find((e) => e.name === "Go")?.issue).toBe(42)
   })
   it("update: replaces url, inserts note", () => {
     const out = applyIntent(files(), intent({ Action: "update", Name: "Go", URL: "https://go.dev/new", Note: "Default.", Rationale: "x" }), "2027.01")
-    expect(readState({ languages: out.languages! }).find((e) => e.name === "Go")).toMatchObject({ url: "https://go.dev/new", note: "Default." })
+    expect(readState({ languages: out.languages! }).find((e) => e.name === "Go")).toMatchObject({ url: "https://go.dev/new", note: "Default.", issue: 42 })
   })
   it("remove: drops whole entry incl. multiline, keeps others parseable", () => {
     const out = applyIntent(files(), intent({ Action: "remove", Name: "Blood", Rationale: "Dead." }), "2027.01")
@@ -120,8 +124,8 @@ describe("applyIntent", () => {
   })
   it("remove: only entry collapses to []", () => {
     const f = files()
-    f.tooling = applyIntent(f, { kind: "add", name: "mise", quadrant: "tooling", ring: "adopt", rationale: "x" }, "2027.01").tooling!
-    const out = applyIntent({ tooling: f.tooling }, { kind: "remove", name: "mise", quadrant: "tooling", fromRing: "adopt", rationale: "x" }, "2027.01")
+    f.tooling = applyIntent(f, { kind: "add", name: "mise", quadrant: "tooling", ring: "adopt", rationale: "x", issue: 7 }, "2027.01").tooling!
+    const out = applyIntent({ tooling: f.tooling }, { kind: "remove", name: "mise", quadrant: "tooling", fromRing: "adopt", rationale: "x", issue: 9 }, "2027.01")
     expect(out.tooling).toContain(`entriesFor("tooling", [])`)
   })
 })

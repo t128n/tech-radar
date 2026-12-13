@@ -36,7 +36,7 @@ const setOutput = (k: string, v: string): void => {
 const files: Record<string, string> = {}
 for (const [q, p] of Object.entries(PATHS)) files[q] = readFileSync(p, "utf8")
 
-const result = parseIssue(body, readState(files), rings.map((r) => r.id), quadrants.map((q) => q.id))
+const result = parseIssue(body, readState(files), rings.map((r) => r.id), quadrants.map((q) => q.id), number)
 
 if ("errors" in result) {
   const md = `⚠️ Radar automation could not apply #${number}:\n\n${result.errors.map((e) => `- ${e}`).join("\n")}\n\nEdit the issue to fix, then re-apply the \`radar-approved\` label.`

@@ -46,6 +46,7 @@ An entry has these fields:
 - `note`: up to 220 characters
 - `change`: `"up"`, `"down"` or `"new"`; picks the blip shape
 - `since`: first edition the entry appeared in
+- `issue`: GitHub issue that last added/moved/updated it (set by automation); clicking the entry opens that issue instead of the detail dialog
 
 `validateRadar` rejects a radar unless it has:
 
@@ -62,12 +63,12 @@ The page calls `validateRadar` while building, so a broken entry fails the build
 
 Radar state lives in `src/data/` on `main`. Change it by proposal, not by direct edit:
 
-1. Open a "Radar change" issue: action (add/move/update/remove), name, quadrant/ring as applicable, URL, note, and rationale. The rationale is the decision record.
+1. Open a "Radar change" issue (title prefilled `radar: ` — complete it): URL, action (add/move/update/remove), name, quadrant/ring as applicable, note, and rationale. The rationale is the decision record.
 2. A maintainer adds the `radar-approved` label. `.github/workflows/radar-pr.yml` reconciles the issue into a PR on branch `radar/<issue>` — pure logic in `src/lib/radar-intent.ts`, I/O in `.github/scripts/apply.ts`. Invalid requests get an error comment, no PR.
 3. The workflow runs `bun run test` + `bun run build` before pushing (PRs made with `GITHUB_TOKEN` don't trigger `ci.yml`, so validation happens in-job). Review and merge the PR; merging closes the issue and the deploy workflow publishes.
 4. Editing the issue afterwards regenerates the PR from `main`. Once merged, re-runs are no-ops.
 
-`add` sets `change: "new"` and `since` to the current edition; `move` derives `change: "up"/"down"` from ring order (preserving `"new"` within the same edition).
+`add` sets `change: "new"` and `since` to the current edition; `move` derives `change: "up"/"down"` from ring order (preserving `"new"` within the same edition). Every applied change stamps `issue` with the proposing issue number — on the published page, clicking such an entry opens that issue (the papertrail); entries without one open the detail dialog as before.
 
 ## Numbering and placement
 
