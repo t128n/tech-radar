@@ -7,7 +7,7 @@ export const tooling = entriesFor("tooling", [
   { name: "Bun", ring: "adopt", url: "https://bun.com" },
   { name: "Claude Code", ring: "hold", url: "https://claude.com/product/claude-code" },
   { name: "Codex", ring: "hold", url: "https://openai.com/codex" },
-  { name: "context-mode", ring: "trial", url: "https://github.com/mksglu/context-mode" },
+  { name: "context-mode", ring: "hold", url: "https://github.com/mksglu/context-mode", change: "down" },
   { name: "Deno", ring: "hold", url: "https://deno.com" },
   { name: "Freehand", ring: "trial", url: "https://github.com/microsoft/FreeHand" },
   { name: "Ghostty", ring: "hold", url: "https://ghostty.org" },
