@@ -33,5 +33,5 @@ export const tooling = entriesFor("tooling", [
   { name: "GoCut", ring: "trial", url: "https://gocut.egoist.dev/" },
   { name: "Lucas Skills", ring: "trial", url: "https://github.com/lucasmeijer/lucas-skills", note: "Lucas Meijer's agent skills and prompts: lplan for aligned planning, narrated-video for demo walkthroughs, and a simplify pass.", change: "new", since: "2026.12" },
   { name: "winrm-mcp-server", ring: "trial", url: "https://pypi.org/project/winrm-mcp-server/", change: "new", since: "2026.12" },
-  { name: "Jean", ring: "trial", url: "https://jean.build", note: "Open-source AI agent workspace: git worktrees, parallel sessions, terminals, and GitHub/Linear integrations on your laptop or a server.", change: "new", since: "2026.12" },
+  { name: "Jean", ring: "hold", url: "https://jean.build", note: "Open-source AI agent workspace: git worktrees, parallel sessions, terminals, and GitHub/Linear integrations on your laptop or a server.", change: "new", since: "2026.12" },
 ])
