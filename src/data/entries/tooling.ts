@@ -18,7 +18,7 @@ export const tooling = entriesFor("tooling", [
   { name: "opencode-concise", ring: "adopt", url: "https://github.com/t128n/opencode-concise" },
   { name: "opencode-research", ring: "trial", url: "https://github.com/t128n/opencode-research" },
   { name: "Orbit", ring: "adopt", url: "https://orbit.so" },
-  { name: "Paseo", ring: "assess", url: "https://paseo.sh" },
+  { name: "Paseo", ring: "hold", url: "https://paseo.sh", change: "down" },
   { name: "Pi", ring: "trial", url: "https://pi.dev" },
   { name: "Podman", ring: "adopt", url: "https://podman.io" },
   { name: "Rex", ring: "trial" },
