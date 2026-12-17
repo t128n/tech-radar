@@ -64,7 +64,7 @@ Radar state lives in `src/data/` on `main`. Change it by proposal, not by direct
 
 1. Open a "Radar change" issue: action (add/move/update/remove), name, quadrant/ring as applicable, URL, note, and rationale. The rationale is the decision record.
 2. A maintainer adds the `radar-approved` label. `.github/workflows/radar-pr.yml` reconciles the issue into a PR on branch `radar/<issue>` — pure logic in `src/lib/radar-intent.ts`, I/O in `.github/scripts/apply.ts`. Invalid requests get an error comment, no PR.
-3. The workflow runs `bun run test` + `bun run build` before pushing (PRs made with `GITHUB_TOKEN` don't trigger `ci.yml`, so validation happens in-job). Review and merge the PR; merging closes the issue and the deploy workflow publishes.
+3. The workflow runs `bun run test` + `bun run build` before pushing. Review and merge the PR; merging closes the issue and the deploy workflow publishes.
 4. Re-applying the `radar-approved` label after editing the issue regenerates the PR from `main`. Once merged, re-runs are no-ops.
 
 `add` sets `change: "new"` and `since` to the current edition; `move` derives `change: "up"/"down"` from ring order (preserving `"new"` within the same edition).
