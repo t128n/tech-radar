@@ -34,4 +34,5 @@ export const tooling = entriesFor("tooling", [
   { name: "Lucas Skills", ring: "trial", url: "https://github.com/lucasmeijer/lucas-skills", note: "Lucas Meijer's agent skills and prompts: lplan for aligned planning, narrated-video for demo walkthroughs, and a simplify pass.", change: "new", since: "2026.12" },
   { name: "winrm-mcp-server", ring: "trial", url: "https://pypi.org/project/winrm-mcp-server/", change: "new", since: "2026.12" },
   { name: "Jean", ring: "hold", url: "https://jean.build", note: "Open-source AI agent workspace: git worktrees, parallel sessions, terminals, and GitHub/Linear integrations on your laptop or a server.", change: "new", since: "2026.12" },
+  { name: "Mattpocock Skills", ring: "trial", url: "https://github.com/mattpocock/skills", note: "Agent skills for engineering work: grilling, specs and tickets, TDD, code review, debugging, triage, handoff, docs, and prototypes.", change: "new", since: "2026.12" },
 ])
