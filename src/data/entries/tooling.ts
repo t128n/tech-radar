@@ -35,4 +35,5 @@ export const tooling = entriesFor("tooling", [
   { name: "winrm-mcp-server", ring: "trial", url: "https://pypi.org/project/winrm-mcp-server/", change: "new", since: "2026.12" },
   { name: "Jean", ring: "hold", url: "https://jean.build", note: "Open-source AI agent workspace: git worktrees, parallel sessions, terminals, and GitHub/Linear integrations on your laptop or a server.", change: "new", since: "2026.12" },
   { name: "tstack", ring: "trial", url: "https://github.com/t3dotgg/tstack", note: "Focused agent skills for PR workflows: full send/stop, file and babysit PRs, takeover, catch-up, modernize, and PR comments.", change: "new", since: "2026.12" },
+  { name: "Mattpocock Skills", ring: "trial", url: "https://github.com/mattpocock/skills", note: "Agent skills for engineering work: grilling, specs and tickets, TDD, code review, debugging, triage, handoff, docs, and prototypes.", change: "new", since: "2026.12" },
 ])
